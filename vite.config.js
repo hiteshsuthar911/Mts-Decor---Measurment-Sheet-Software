@@ -13,7 +13,7 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  base: process.env.ELECTRON_BUILD === 'true' ? './' : '/',
+  base: './',
   server: {
     host: true,
     proxy: {

@@ -67,8 +67,14 @@ export default function SummaryDashboard({
   };
 
   const handleRateInput = (parentCategory, unit, newRate) => {
+    let cleanVal = newRate;
+    if (typeof newRate === 'string' && newRate.includes('.')) {
+      const [intP, decP] = newRate.split('.');
+      cleanVal = `${intP}.${decP.slice(0, 2)}`;
+    }
+    const cleanRate = cleanVal !== '' ? Number(parseFloat(cleanVal || 0).toFixed(2)) : 0;
     if (onUpdateCategoryRate) {
-      onUpdateCategoryRate(parentCategory, newRate, unit);
+      onUpdateCategoryRate(parentCategory, cleanRate, unit);
     }
   };
 
@@ -167,8 +173,8 @@ export default function SummaryDashboard({
           </div>
 
           <div className="d-flex align-items-center gap-2">
-            <span className="badge bg-light text-dark border extra-small">
-              Total Net Qty: <strong>{formatNumber(grandTotals.totalNetQty)}</strong>
+            <span className="badge bg-light text-dark border extra-small" title={grandTotals.unitRollupSummary || ''}>
+              Total Net Qty: <strong>{grandTotals.isMultiUnit ? (grandTotals.unitRollupSummary || 'Multi-Unit') : `${formatNumber(grandTotals.totalNetQty)} ${grandTotals.categoryRollup[0]?.unit || ''}`}</strong>
             </span>
             {billingMode && (
               <span className="badge bg-success-subtle text-success border border-success extra-small">
@@ -219,7 +225,7 @@ export default function SummaryDashboard({
                 </thead>
                 <tbody>
                   {grandTotals.categoryRollup.map((row, idx) => {
-                    const effRate = row.totalQty > 0 ? (row.totalAmount / row.totalQty) : 0;
+                    const effRate = row.totalQty > 0 ? Number((row.totalAmount / row.totalQty).toFixed(2)) : 0;
                     const percentShare = grandTotals.totalNetAmount > 0
                       ? Math.round((row.totalAmount / grandTotals.totalNetAmount) * 100)
                       : 0;
@@ -271,10 +277,10 @@ export default function SummaryDashboard({
                                 <span className="input-group-text bg-white px-1 fw-bold extra-small">{currencySymbol}</span>
                                 <input
                                   type="number"
-                                  step="any"
+                                  step="0.01"
                                   min="0"
-                                  className="form-control form-control-sm text-end fw-bold bg-white"
-                                  defaultValue={effRate > 0 ? effRate : ''}
+                                  className="form-control form-control-sm text-end fw-bold bg-white font-monospace"
+                                  defaultValue={effRate > 0 ? Number(effRate).toFixed(2) : ''}
                                   placeholder="0.00"
                                   onBlur={(e) => handleRateInput(row.parentCategory, row.unit, e.target.value)}
                                   onKeyDown={(e) => {
@@ -372,7 +378,20 @@ export default function SummaryDashboard({
                 <tfoot className="table-light fw-bold border-top border-2 border-dark">
                   <tr>
                     <td colSpan={3} className="text-end text-uppercase pe-3">Grand Total Net Work Done:</td>
-                    <td className="text-end font-monospace text-primary fs-6">{formatNumber(grandTotals.totalNetQty)}</td>
+                    <td className="text-end font-monospace text-primary">
+                      {grandTotals.isMultiUnit ? (
+                        <div className="d-flex flex-column align-items-end" style={{ fontSize: '11px', lineHeight: 1.25 }}>
+                          {Object.entries(grandTotals.unitRollup || {}).map(([u, val]) => (
+                            <div key={u}>
+                              <span className="text-muted extra-small me-1">{u}:</span>
+                              <span className="fw-bold">{formatNumber(val.net)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="fs-6">{formatNumber(grandTotals.totalNetQty)}</span>
+                      )}
+                    </td>
                     {billingMode && <td></td>}
                     {billingMode && (
                       <td className="text-end font-monospace text-dark fs-6">

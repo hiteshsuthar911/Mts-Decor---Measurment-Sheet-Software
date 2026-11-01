@@ -91,7 +91,12 @@ export default function RateMasterModal({
   };
 
   const handleRateChange = (category, val) => {
-    const num = parseFloat(val) || 0;
+    let cleanVal = val;
+    if (typeof val === 'string' && val.includes('.')) {
+      const [intP, decP] = val.split('.');
+      cleanVal = `${intP}.${decP.slice(0, 2)}`;
+    }
+    const num = cleanVal === '' ? '' : (isNaN(parseFloat(cleanVal)) ? 0 : Number(parseFloat(cleanVal).toFixed(2)));
     const updated = {
       ...rates,
       [category]: {
@@ -161,35 +166,42 @@ export default function RateMasterModal({
 
     if (activeTab === 'ALL') return true;
     if (activeTab === 'Custom') {
-      return item.trade === 'Custom' || item.trade === 'Custom / Other';
+      return item.trade === 'Custom' || item.trade === 'Custom / Other' || item.trade === 'Other';
     }
     return item.trade === activeTab;
   });
 
   return (
     <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1060 }}>
-      <div className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable mx-auto px-2 px-md-3" style={{ maxWidth: '1100px' }}>
         <div className="modal-content shadow-lg border-0 rounded-3 overflow-hidden">
           {/* Header */}
-          <div className="modal-header bg-dark text-white py-3 px-4">
+          <div className="modal-header bg-dark text-white py-2.5 px-3 px-md-4">
             <div className="d-flex align-items-center gap-2">
-              <i className="bi bi-cash-coin fs-4 text-warning"></i>
+              <i className="bi bi-cash-coin fs-5 fs-md-4 text-warning"></i>
               <div>
-                <h5 className="modal-title fw-bold mb-0">Contractor Rate Master &amp; Items Library</h5>
-                <small className="text-secondary">Standardized civil &amp; interior labor/material rate schedule for instant billing &amp; RA bills</small>
+                <h5 className="modal-title fw-bold mb-0 fs-6 fs-md-5">Contractor Rate Master &amp; Items Library</h5>
+                <small className="text-secondary d-none d-sm-block extra-small">Standardized civil &amp; interior labor/material rate schedule for instant billing &amp; RA bills</small>
               </div>
             </div>
             <button type="button" className="btn-close btn-close-white" onClick={onClose}></button>
           </div>
 
-          {/* Trade Filter Tabs */}
-          <div className="bg-light border-bottom px-4 pt-2">
-            <div className="d-flex flex-wrap gap-1">
+          {/* Trade Filter Tabs (Horizontal Smooth Scroll on Mobile) */}
+          <div className="bg-light border-bottom px-2 px-md-4 py-2">
+            <div
+              className="d-flex flex-nowrap gap-1.5 overflow-x-auto text-nowrap pb-1"
+              style={{
+                scrollbarWidth: 'none',
+                msOverflowStyle: 'none',
+                WebkitOverflowScrolling: 'touch'
+              }}
+            >
               {TRADE_TABS.map(tab => (
                 <button
                   key={tab.id}
                   type="button"
-                  className={`btn btn-sm ${activeTab === tab.id ? 'btn-primary fw-bold shadow-xs' : 'btn-outline-secondary'} py-1 px-2 extra-small rounded-pill`}
+                  className={`btn btn-sm ${activeTab === tab.id ? 'btn-primary fw-bold shadow-xs' : 'btn-outline-secondary bg-white'} py-1 px-2.5 extra-small rounded-pill flex-shrink-0 text-nowrap`}
                   onClick={() => setActiveTab(tab.id)}
                 >
                   <i className={`bi ${tab.icon} me-1`}></i>
@@ -200,17 +212,17 @@ export default function RateMasterModal({
           </div>
 
           {/* Body */}
-          <div className="modal-body p-4">
+          <div className="modal-body p-2 p-md-3">
             {saveStatus && (
-              <div className="alert alert-success alert-dismissible py-2 px-3 small fade show mb-3" role="alert">
+              <div className="alert alert-success alert-dismissible py-2 px-3 small fade show mb-2.5" role="alert">
                 <i className="bi bi-check-circle-fill me-1"></i> {saveStatus}
               </div>
             )}
 
-            {/* Quick Search & Reset */}
-            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-              <div className="input-group" style={{ maxWidth: '340px' }}>
-                <span className="input-group-text bg-light border-end-0">
+            {/* Quick Search & Responsive Actions Bar */}
+            <div className="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 mb-3">
+              <div className="input-group" style={{ maxWidth: '100%' }}>
+                <span className="input-group-text bg-white border-end-0">
                   <i className="bi bi-search text-muted"></i>
                 </span>
                 <input
@@ -220,11 +232,20 @@ export default function RateMasterModal({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
+                {search && (
+                  <button
+                    className="btn btn-outline-secondary border-start-0 bg-white"
+                    type="button"
+                    onClick={() => setSearch('')}
+                  >
+                    <i className="bi bi-x-lg"></i>
+                  </button>
+                )}
               </div>
 
-              <div className="d-flex flex-wrap align-items-center gap-2">
-                <span className="badge bg-secondary-subtle text-secondary fw-semibold">
-                  Showing {filteredCategories.length} items
+              <div className="d-flex flex-wrap align-items-center justify-content-between justify-content-md-end gap-1.5">
+                <span className="badge bg-secondary-subtle text-secondary fw-semibold extra-small">
+                  {filteredCategories.length} items
                 </span>
 
                 {/* Hidden File Input for Importing JSON */}
@@ -236,125 +257,141 @@ export default function RateMasterModal({
                   onChange={handleFileUpload}
                 />
 
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-success d-flex align-items-center gap-1 extra-small"
-                  onClick={() => fileInputRef.current?.click()}
-                  title="Import rate list JSON file exported from form"
-                >
-                  <i className="bi bi-file-earmark-arrow-down-fill"></i>
-                  <span>Import JSON</span>
-                </button>
+                <div className="d-inline-flex gap-1">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-success d-flex align-items-center gap-1 extra-small px-2 py-1"
+                    onClick={() => fileInputRef.current?.click()}
+                    title="Import rate list JSON file exported from form"
+                  >
+                    <i className="bi bi-file-earmark-arrow-down-fill"></i>
+                    <span>Import</span>
+                  </button>
 
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1 extra-small"
-                  onClick={handleExportJSON}
-                  title="Export rate list as JSON backup"
-                >
-                  <i className="bi bi-download"></i>
-                  <span>Export JSON</span>
-                </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1 extra-small px-2 py-1"
+                    onClick={handleExportJSON}
+                    title="Export rate list as JSON backup"
+                  >
+                    <i className="bi bi-download"></i>
+                    <span>Export</span>
+                  </button>
 
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 extra-small"
-                  onClick={handleResetDefaults}
-                  title="Restore default standard contractor rates"
-                >
-                  <i className="bi bi-arrow-counterclockwise"></i>
-                  <span>Reset Defaults</span>
-                </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 extra-small px-2 py-1"
+                    onClick={handleResetDefaults}
+                    title="Restore default standard contractor rates"
+                  >
+                    <i className="bi bi-arrow-counterclockwise"></i>
+                    <span>Reset</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Rates Table */}
-            <div className="table-responsive border rounded mb-4" style={{ maxHeight: '340px' }}>
-              <table className="table table-hover table-sm align-middle mb-0">
-                <thead className="table-dark text-white extra-small text-uppercase sticky-top">
-                  <tr>
-                    <th style={{ width: '38%' }}>Work Category / Item Description</th>
-                    <th style={{ width: '15%' }}>Trade Group</th>
-                    <th style={{ width: '12%' }} className="text-center">Unit</th>
-                    <th style={{ width: '25%' }}>Standard Rate ({currencySymbol})</th>
-                    <th className="text-center" style={{ width: '10%' }}>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredCategories.length === 0 ? (
-                    <tr>
-                      <td colSpan="5" className="text-center py-4 text-muted">
-                        No items found matching &quot;{search}&quot;
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredCategories.map(cat => {
-                      const item = rates[cat] || {};
-                      return (
-                        <tr key={cat}>
-                          <td>
-                            <div className="fw-semibold text-dark">{cat}</div>
-                            {item.description && (
-                              <small className="text-muted extra-small d-block text-truncate" style={{ maxWidth: '320px' }}>
-                                {item.description}
-                              </small>
-                            )}
-                          </td>
-                          <td>
-                            <span className="badge bg-primary-subtle text-primary extra-small">
-                              {item.trade || 'General'}
+            {/* Rates Items Container (100% Mobile Responsive Flex List) */}
+            <div className="border rounded-3 overflow-hidden mb-3 bg-white shadow-xs">
+              {/* Header Bar */}
+              <div className="d-flex align-items-center justify-content-between px-3 py-2 bg-dark text-white extra-small text-uppercase fw-bold letter-spacing-1">
+                <span>Work Category &amp; Specifications</span>
+                <span className="text-end" style={{ width: '175px' }}>Rate ({currencySymbol})</span>
+              </div>
+
+              {/* Scrollable Items List */}
+              <div style={{ maxHeight: '380px', overflowY: 'auto' }}>
+                {filteredCategories.length === 0 ? (
+                  <div className="text-center py-5 text-muted small">
+                    <i className="bi bi-search fs-3 text-secondary d-block mb-2"></i>
+                    No items found matching &quot;{search}&quot;
+                  </div>
+                ) : (
+                  filteredCategories.map(cat => {
+                    const item = rates[cat] || {};
+                    const unit = item.unit || 'SFT';
+                    return (
+                      <div
+                        key={cat}
+                        className="d-flex align-items-center justify-content-between p-2.5 px-3 border-bottom bg-white gap-2"
+                        style={{ minHeight: '52px' }}
+                      >
+                        {/* Category Name & Badges */}
+                        <div className="flex-grow-1 min-w-0 pe-1">
+                          <div className="d-flex align-items-center gap-1.5 flex-wrap">
+                            <span className="fw-bold text-dark small">{cat}</span>
+                            <span className="badge bg-light text-secondary border px-1.5 py-0.5 rounded extra-small fw-bold">
+                              {unit}
                             </span>
-                          </td>
-                          <td className="text-center">
-                            <span className="badge bg-light text-dark border extra-small">{item.unit || 'SFT'}</span>
-                          </td>
-                          <td>
-                            <div className="input-group input-group-sm" style={{ maxWidth: '170px' }}>
-                              <span className="input-group-text bg-light fw-bold">{currencySymbol}</span>
-                              <input
-                                type="number"
-                                step="any"
-                                min="0"
-                                className="form-control fw-bold text-end"
-                                value={item.rate === 0 || item.rate ? item.rate : ''}
-                                onChange={(e) => handleRateChange(cat, e.target.value)}
-                              />
-                              <span className="input-group-text bg-light extra-small text-muted">/{item.unit || 'SFT'}</span>
-                            </div>
-                          </td>
-                          <td className="text-center">
-                            <button
-                              type="button"
-                              className="btn btn-outline-danger btn-xs py-1 px-2"
-                              onClick={() => handleDeleteRate(cat)}
-                              title="Remove item"
-                            >
-                              <i className="bi bi-trash"></i>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+                            {item.trade && (
+                              <span className="badge bg-primary-subtle text-primary border-0 d-none d-lg-inline-block px-1.5 py-0.5 rounded extra-small">
+                                {item.trade}
+                              </span>
+                            )}
+                          </div>
+                          {item.description && (
+                            <small className="text-muted extra-small d-block text-truncate mt-0.5" style={{ maxWidth: '320px' }}>
+                              {item.description}
+                            </small>
+                          )}
+                        </div>
+
+                        {/* Rate Input & Actions */}
+                        <div className="d-flex align-items-center gap-1.5 flex-shrink-0">
+                          {/* Dedicated Rate Input Pill: Immune to squishing */}
+                          <div
+                            className="d-flex align-items-center border rounded-2 bg-light px-2 py-1 shadow-xs"
+                            style={{ width: '135px' }}
+                          >
+                            <span className="fw-bold text-secondary extra-small me-1 select-none">{currencySymbol}</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              className="form-control form-control-sm p-0 border-0 bg-transparent text-end fw-bold font-monospace shadow-none flex-grow-1"
+                              placeholder="0.00"
+                              value={item.rate === 0 || item.rate ? item.rate : ''}
+                              onChange={(e) => handleRateChange(cat, e.target.value)}
+                              style={{ fontSize: '13.5px', minWidth: '45px' }}
+                            />
+                            <span className="extra-small text-muted ms-1 text-nowrap fw-semibold select-none">
+                              /{unit}
+                            </span>
+                          </div>
+
+                          {/* Delete Button */}
+                          <button
+                            type="button"
+                            className="btn btn-outline-danger btn-sm p-0 rounded-2 d-flex align-items-center justify-content-center flex-shrink-0"
+                            style={{ width: '30px', height: '30px' }}
+                            onClick={() => handleDeleteRate(cat)}
+                            title="Remove item"
+                          >
+                            <i className="bi bi-trash" style={{ fontSize: '12px' }}></i>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
 
             {/* Add Custom Rate Form */}
-            <div className="card bg-light border p-3 mb-3 rounded-3 shadow-xs">
+            <div className="card bg-light border p-2.5 p-md-3 mb-3 rounded-3 shadow-xs">
               <div className="d-flex justify-content-between align-items-center mb-2">
-                <h6 className="fw-bold mb-0 small text-uppercase text-dark d-flex align-items-center gap-1">
-                  <i className="bi bi-plus-circle-fill text-primary"></i> Add Custom Work Item to Rate Master
+                <h6 className="fw-bold mb-0 extra-small text-uppercase text-dark d-flex align-items-center gap-1">
+                  <i className="bi bi-plus-circle-fill text-primary"></i> Add Custom Work Item
                 </h6>
-                <span className="badge bg-warning text-dark extra-small">Available in all projects</span>
+                <span className="badge bg-warning text-dark extra-small">All Projects</span>
               </div>
               <form onSubmit={handleAddCustomRate}>
-                <div className="row g-2 align-items-center mb-2">
+                <div className="row g-2 align-items-center mb-1">
                   <div className="col-12 col-md-5">
                     <input
                       type="text"
                       className="form-control form-control-sm"
-                      placeholder="Item / Work Category Name (e.g. Italian Marble Polishing)"
+                      placeholder="Category Name (e.g. Marble Polishing)"
                       value={newCategory}
                       onChange={(e) => setNewCategory(e.target.value)}
                       required
@@ -366,14 +403,15 @@ export default function RateMasterModal({
                       value={newTrade}
                       onChange={(e) => setNewTrade(e.target.value)}
                     >
-                      <option value="Tiling">Tiling & Stone</option>
-                      <option value="Ceilings & POP">Ceilings & POP</option>
-                      <option value="Painting">Painting</option>
-                      <option value="Civil & Masonry">Civil & Masonry</option>
-                      <option value="Electrical">Electrical</option>
-                      <option value="Plumbing">Plumbing</option>
-                      <option value="Carpentry">Carpentry</option>
-                      <option value="Custom">Custom / General</option>
+                      <option value="Wall Tiles & Slabs">Wall Tiles</option>
+                      <option value="Flooring, Koba & Italian Marble">Flooring</option>
+                      <option value="Sills & Skirting">Sills & Skirting</option>
+                      <option value="Door Frames & Fittings">Door Frames</option>
+                      <option value="Edges & Chamfers">Edges</option>
+                      <option value="Kitchen Platforms & Counters">Kitchen</option>
+                      <option value="Staircase (Treads & Risers)">Staircase</option>
+                      <option value="Civil, Plaster & Masonry">Civil</option>
+                      <option value="Custom">Custom</option>
                     </select>
                   </div>
                   <div className="col-6 col-md-2">
@@ -382,23 +420,20 @@ export default function RateMasterModal({
                       value={newUnit}
                       onChange={(e) => setNewUnit(e.target.value)}
                     >
-                      <option value="SFT">SFT (Sq. Feet)</option>
-                      <option value="RFT">RFT (Run. Feet)</option>
-                      <option value="SQM">SQM (Sq. Meter)</option>
-                      <option value="RMT">RMT (Run. Meter)</option>
-                      <option value="CFT">CFT (Cu. Feet)</option>
-                      <option value="NOS">NOS (Count)</option>
-                      <option value="LTR">LTR (Liters)</option>
-                      <option value="KG">KG (Kilograms)</option>
-                      <option value="LS">LS (Lump Sum)</option>
+                      <option value="SFT">SFT</option>
+                      <option value="RFT">RFT</option>
+                      <option value="NOS">NOS</option>
+                      <option value="L.S.">L.S.</option>
+                      <option value="SQM">SQM</option>
+                      <option value="RMT">RMT</option>
                     </select>
                   </div>
-                  <div className="col-6 col-md-2">
+                  <div className="col-7 col-md-2">
                     <div className="input-group input-group-sm">
-                      <span className="input-group-text">{currencySymbol}</span>
+                      <span className="input-group-text bg-white fw-bold">{currencySymbol}</span>
                       <input
                         type="number"
-                        step="any"
+                        step="0.01"
                         min="0"
                         className="form-control form-control-sm"
                         placeholder="Rate"
@@ -408,28 +443,18 @@ export default function RateMasterModal({
                       />
                     </div>
                   </div>
-                  <div className="col-6 col-md-1">
-                    <button type="submit" className="btn btn-sm btn-primary w-100 fw-semibold">
-                      Add
+                  <div className="col-5 col-md-1">
+                    <button type="submit" className="btn btn-sm btn-primary w-100 fw-semibold d-flex align-items-center justify-content-center gap-1">
+                      <i className="bi bi-plus-lg"></i>
+                      <span>Add</span>
                     </button>
-                  </div>
-                </div>
-                <div className="row g-2">
-                  <div className="col-12">
-                    <input
-                      type="text"
-                      className="form-control form-control-sm extra-small"
-                      placeholder="Optional material / labor specification note (e.g. 1st quality adhesive with 3mm spacers)"
-                      value={newDescription}
-                      onChange={(e) => setNewDescription(e.target.value)}
-                    />
                   </div>
                 </div>
               </form>
             </div>
 
             {/* Apply To Project Options */}
-            <div className="border-top pt-3">
+            <div className="border-top pt-2.5">
               <div className="form-check">
                 <input
                   className="form-check-input cursor-pointer"
@@ -438,21 +463,21 @@ export default function RateMasterModal({
                   checked={overwriteExisting}
                   onChange={(e) => setOverwriteExisting(e.target.checked)}
                 />
-                <label className="form-check-label small fw-semibold text-secondary cursor-pointer" htmlFor="overwriteRatesCheck">
-                  Overwrite existing rates on the sheet with these standard rates (if unchecked, only items with empty/zero rates will be filled)
+                <label className="form-check-label extra-small fw-semibold text-secondary cursor-pointer" htmlFor="overwriteRatesCheck">
+                  Overwrite existing rates on sheet (if unchecked, only empty rates will be filled)
                 </label>
               </div>
             </div>
           </div>
 
-          {/* Footer */}
-          <div className="modal-footer bg-light py-2 px-4 d-flex justify-content-between">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+          {/* Footer (Responsive Mobile-Friendly Buttons) */}
+          <div className="modal-footer bg-light py-2 px-3 px-md-4 d-flex flex-column flex-sm-row justify-content-between gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm order-2 order-sm-1 w-100 w-sm-auto" onClick={onClose}>
               Cancel
             </button>
             <button
               type="button"
-              className="btn btn-success btn-sm fw-bold d-flex align-items-center gap-1 shadow-sm px-4"
+              className="btn btn-success btn-sm fw-bold d-flex align-items-center justify-content-center gap-1 shadow-sm px-4 py-2 order-1 order-sm-2 w-100 w-sm-auto"
               onClick={handleApply}
             >
               <i className="bi bi-lightning-charge-fill"></i>

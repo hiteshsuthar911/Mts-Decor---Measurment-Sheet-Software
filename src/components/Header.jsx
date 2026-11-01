@@ -111,45 +111,8 @@ export default function Header({
           )}
         </div>
 
-        {/* CENTER: Sheet Switcher Tabs — Visible on Desktop (>= 1200px) */}
-        <div className="ms-tc d-none d-xl-flex align-items-center" style={{ position: 'relative', zIndex: 100 }}>
-          <div className="ms-nav-segmented" style={{ touchAction: 'manipulation' }}>
-            <button
-              type="button"
-              className={`ms-nav-seg-btn ${activeSection === 'info' ? 'active' : ''}`}
-              onClick={() => onChangeSection('info')}
-              onTouchEnd={(e) => { e.preventDefault(); onChangeSection('info'); }}
-              style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: '34px', padding: '6px 12px' }}
-              title="Project Details & Specifications (Page 1)"
-            >
-              <i className="bi bi-card-heading" />
-              <span>1. Info</span>
-            </button>
-            <button
-              type="button"
-              className={`ms-nav-seg-btn ${activeSection === 'measurements' ? 'active' : ''}`}
-              onClick={() => onChangeSection('measurements')}
-              onTouchEnd={(e) => { e.preventDefault(); onChangeSection('measurements'); }}
-              style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: '34px', padding: '6px 12px' }}
-              title="Measurement Book & Areas (Page 2)"
-            >
-              <i className="bi bi-grid-3x3" />
-              <span>2. Measurements</span>
-              {areasCount > 0 && <span className="ms-nav-seg-count">{areasCount}</span>}
-            </button>
-            <button
-              type="button"
-              className={`ms-nav-seg-btn ${activeSection === 'summary' ? 'active' : ''}`}
-              onClick={() => onChangeSection('summary')}
-              onTouchEnd={(e) => { e.preventDefault(); onChangeSection('summary'); }}
-              style={{ touchAction: 'manipulation', cursor: 'pointer', minHeight: '34px', padding: '6px 12px' }}
-              title="Financial Abstract & Grand Totals (Page 3)"
-            >
-              <i className="bi bi-pie-chart-fill text-warning" />
-              <span>3. Summary</span>
-            </button>
-          </div>
-        </div>
+        {/* CENTER: Space between left and right in Header */}
+        <div className="ms-tc-spacer flex-grow-1" />
 
         {/* RIGHT: Action buttons */}
         <div className="ms-tr">
@@ -237,22 +200,22 @@ export default function Header({
           )}
 
           {/* Print — Tablet & Desktop */}
-          <button className="ms-btn ms-btn-ghost d-none d-md-inline-flex" onClick={onOpenPrintView} title={isPrintView ? 'Back to Edit' : 'Print / PDF'}>
-            <i className={`bi ${isPrintView ? 'bi-pencil-square text-primary' : 'bi-printer-fill'}`} />
-            <span>{isPrintView ? 'EDIT' : 'PRINT'}</span>
+          <button className="ms-btn ms-btn-ghost d-none d-md-inline-flex" onClick={onOpenPrintView} title={isPrintView ? 'Back to Edit' : 'Print Official Sheet / Download PDF'}>
+            <i className={`bi ${isPrintView ? 'bi-pencil-square text-primary' : 'bi-printer-fill text-secondary'}`} />
+            <span className="d-none d-xxl-inline">{isPrintView ? 'EDIT' : 'PRINT'}</span>
           </button>
 
           {/* Excel — Tablet & Desktop */}
           <button className="ms-btn ms-btn-ghost d-none d-md-inline-flex" onClick={onExportExcel} title="Export to Microsoft Excel (.xlsx)">
             <i className="bi bi-file-earmark-excel-fill" style={{ color: '#107c41', fontSize: '13px' }} />
-            <span className="text-success fw-bold">EXCEL</span>
+            <span className="text-success fw-bold d-none d-xxl-inline">EXCEL</span>
           </button>
 
           {/* WhatsApp Bill Dispatch */}
           {onOpenWhatsAppModal && (
             <button className="ms-btn ms-btn-ghost d-none d-md-inline-flex" onClick={onOpenWhatsAppModal} title="Share Bill & Measurement Sheet on WhatsApp">
               <i className="bi bi-whatsapp" style={{ color: '#25d366', fontSize: '13px' }} />
-              <span className="text-success fw-bold">WHATSAPP</span>
+              <span className="text-success fw-bold d-none d-xxl-inline">WHATSAPP</span>
             </button>
           )}
 
@@ -260,7 +223,7 @@ export default function Header({
           {onOpenMailModal && (
             <button className="ms-btn ms-btn-ghost d-none d-lg-inline-flex" onClick={onOpenMailModal} title="Email this Bill & Measurement Sheet to Client">
               <i className="bi bi-envelope-paper-fill text-primary" style={{ fontSize: '13px' }} />
-              <span className="text-primary fw-bold">EMAIL</span>
+              <span className="text-primary fw-bold d-none d-xxl-inline">EMAIL</span>
             </button>
           )}
 
@@ -326,48 +289,11 @@ export default function Header({
       </div>
 
       {/* ══════════════════════════════════════════════════
-          ROW 2 — SHEET NAVIGATION & UTILITY BAR (Mobile & Tablet < 1200px)
+          ROW 2 — SHEET UTILITY BAR (Mobile & Tablet < 992px)
       ══════════════════════════════════════════════════ */}
-      <div className="ms-subbar d-flex d-xl-none">
-        {/* Left: Segmented Sheet Switcher Tabs */}
-        <div className="ms-subbar-left">
-          <div className="ms-nav-segmented" style={{ touchAction: 'manipulation' }}>
-            <button
-              type="button"
-              className={`ms-nav-seg-btn ${activeSection === 'info' ? 'active' : ''}`}
-              onClick={() => onChangeSection('info')}
-              onTouchEnd={(e) => { e.preventDefault(); onChangeSection('info'); }}
-              title="Project Details & Specifications (Page 1)"
-            >
-              <i className="bi bi-card-heading" />
-              <span className="tab-text">1. Info</span>
-            </button>
-            <button
-              type="button"
-              className={`ms-nav-seg-btn ${activeSection === 'measurements' ? 'active' : ''}`}
-              onClick={() => onChangeSection('measurements')}
-              onTouchEnd={(e) => { e.preventDefault(); onChangeSection('measurements'); }}
-              title="Measurement Book & Areas (Page 2)"
-            >
-              <i className="bi bi-grid-3x3" />
-              <span className="tab-text">2. Measurements</span>
-              {areasCount > 0 && <span className="ms-nav-seg-count">{areasCount}</span>}
-            </button>
-            <button
-              type="button"
-              className={`ms-nav-seg-btn ${activeSection === 'summary' ? 'active' : ''}`}
-              onClick={() => onChangeSection('summary')}
-              onTouchEnd={(e) => { e.preventDefault(); onChangeSection('summary'); }}
-              title="Financial Abstract & Grand Totals (Page 3)"
-            >
-              <i className="bi bi-pie-chart-fill text-warning" />
-              <span className="tab-text">3. Summary</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Right: Quick actions (Add Area on mobile, Undo/Redo, Save timestamp, RA Bill) */}
-        <div className="ms-subbar-right">
+      <div className="ms-subbar d-flex d-lg-none">
+        {/* Quick actions (Add Area on mobile, Undo/Redo, Save timestamp, RA Bill) */}
+        <div className="ms-subbar-right w-100 d-flex align-items-center justify-content-between">
           {/* Mobile Add Area shortcut */}
           {!readOnly && (
             <button

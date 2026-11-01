@@ -20,9 +20,9 @@ export default function GstInvoiceModal({
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
   const [dueDate, setDueDate] = useState(new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0]);
   
-  // Tax state
+  // Tax state (defaults to 0% as requested)
   const [isInterState, setIsInterState] = useState(false);
-  const [gstRate, setGstRate] = useState(18); // 18% standard for construction
+  const [gstRate, setGstRate] = useState(parseFloat(projectData?.settings?.taxPercent) || 0);
   const [sacCode, setSacCode] = useState('9954'); // SAC for Construction and Interior Decorating Services
 
   // Contractor & Client details
@@ -134,10 +134,10 @@ export default function GstInvoiceModal({
                   value={gstRate}
                   onChange={(e) => setGstRate(parseFloat(e.target.value) || 0)}
                 >
+                  <option value="0">0% (Nil / Exempt / No Tax)</option>
                   <option value="18">18% (Standard Works)</option>
                   <option value="12">12% (Affordable/Govt Works)</option>
                   <option value="5">5% (Specified Concession)</option>
-                  <option value="0">0% (Nil / Exempt)</option>
                 </select>
               </div>
               <div className="col-12 col-md-3">

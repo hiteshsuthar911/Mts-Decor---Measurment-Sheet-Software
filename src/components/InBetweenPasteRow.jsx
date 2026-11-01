@@ -1,14 +1,14 @@
 import React from 'react';
 
 /**
- * InBetweenPasteRow: An interactive, zero-height hover guideline (Excel / Notion style)
- * that appears between any two rows.
- *
- * When clipboard has items:
- *   ─── [ 📋 Paste X items here ] ───
- *
- * When clipboard is empty:
- *   ─── [ + Insert row here ] ───
+ * InBetweenPasteRow: Clean, unobtrusive left-anchored insert & paste guideline.
+ * 
+ * Key Practical Improvements:
+ * 1. Zero accidental clicks: pointer-events are disabled across the line; only the visible button is clickable.
+ * 2. Left-side anchored: Lives on the left margin (Sr No. column) like Excel/Notion, so it never blocks measurement inputs.
+ * 3. Clear intentional buttons:
+ *    - Clipboard active: [ 📋 Paste X ] button at left.
+ *    - Clipboard empty: Small [ + ] circle button on hover at left.
  */
 export default function InBetweenPasteRow({
   insertIndex = 0,
@@ -24,18 +24,11 @@ export default function InBetweenPasteRow({
     <tr className={`xls-inbetween-row ${clipboardCount > 0 ? 'has-clipboard' : ''}`}>
       <td colSpan={colSpan}>
         <div className="xls-inbetween-wrap">
-          <div
-            className="xls-inbetween-hitbox"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (clipboardCount > 0 && onPaste) {
-                onPaste(insertIndex);
-              } else if (onInsertBlank) {
-                onInsertBlank(insertIndex);
-              }
-            }}
-          >
-            <div className="xls-inbetween-line" />
+          {/* Subtle horizontal guideline (visual only - pointer-events: none) */}
+          <div className="xls-inbetween-line" />
+
+          {/* Left-anchored interactive button */}
+          <div className="xls-inbetween-left-anchor">
             {clipboardCount > 0 ? (
               <button
                 type="button"
@@ -44,30 +37,27 @@ export default function InBetweenPasteRow({
                   e.stopPropagation();
                   if (onPaste) onPaste(insertIndex);
                 }}
-                title={`Click to paste ${clipboardCount} item${clipboardCount > 1 ? 's' : ''} here (in-between row ${insertIndex} and ${insertIndex + 1})`}
+                title={`Click to paste ${clipboardCount} item${clipboardCount > 1 ? 's' : ''} here (below row ${insertIndex})`}
               >
-                <i className="bi bi-clipboard-check me-1" />
-                <span>Paste {clipboardCount} item{clipboardCount > 1 ? 's' : ''} here</span>
+                <i className="bi bi-clipboard-check-fill" />
+                <span>Paste {clipboardCount}</span>
               </button>
             ) : (
               <button
                 type="button"
-                className="xls-inbetween-pill xls-inbetween-pill--add"
+                className="xls-inbetween-pill xls-inbetween-pill--add-circle"
                 onClick={(e) => {
                   e.stopPropagation();
                   if (onInsertBlank) onInsertBlank(insertIndex);
                 }}
-                title="Click to insert a new blank measurement row here"
+                title="Insert a new measurement row here"
               >
-                <i className="bi bi-plus-lg me-1" />
-                <span>Insert row here</span>
+                <i className="bi bi-plus" />
               </button>
             )}
-            <div className="xls-inbetween-line" />
           </div>
         </div>
       </td>
     </tr>
   );
 }
-

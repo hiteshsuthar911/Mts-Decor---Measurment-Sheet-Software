@@ -15,13 +15,17 @@ function createWindow() {
     minHeight: 700,
     title: 'MTS Decor — Measurement Sheet Software',
     icon: path.join(__dirname, '../public/logo.png'),
-    backgroundColor: '#0a0a0c',
+    backgroundColor: '#ffffff',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
     },
+  });
+
+  mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
+    console.error('Electron load failure:', errorCode, errorDescription, validatedURL);
   });
 
   const devUrl = process.env.ELECTRON_DEV_URL;

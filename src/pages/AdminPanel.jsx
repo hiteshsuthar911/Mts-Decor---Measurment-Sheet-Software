@@ -22,6 +22,7 @@ import {
 } from '../utils/storage';
 import ExcelViewerModal from '../components/ExcelViewerModal';
 import CivilLabourRatesManager from '../components/CivilLabourRatesManager';
+import LicenseManagerPanel from '../components/LicenseManagerPanel';
 
 export default function AdminPanel() {
   const navigate = useNavigate();
@@ -190,6 +191,7 @@ export default function AdminPanel() {
 
   const navItems = [
     { key: 'dashboard',    label: 'DASHBOARD',            icon: 'bi-speedometer2' },
+    { key: 'licenses',     label: 'LICENSE KEYS',         icon: 'bi-shield-lock-fill', badge: 'PORTAL' },
     { key: 'labour-rates', label: 'CIVIL LABOUR RATES',   icon: 'bi-hammer', badge: '68 RATES' },
     { key: 'projects',     label: 'ALL PROJECTS',         icon: 'bi-folder2-open' },
     { key: 'excel',        label: 'EXCEL SPREADSHEETS',   icon: 'bi-file-earmark-excel-fill' },
@@ -638,7 +640,10 @@ export default function AdminPanel() {
           </div>
         )}
 
-
+        {/* ── LICENSE MANAGEMENT & GENERATOR PORTAL ── */}
+        {activeSection === 'licenses' && (
+          <LicenseManagerPanel showToast={showToast} />
+        )}
 
         {/* ── 2. ALL PROJECTS ── */}
         {activeSection === 'projects' && (

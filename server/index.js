@@ -79,6 +79,7 @@ app.use('/api/founder-slides', require('./routes/founderSlides'));
 app.use('/api/backup',         require('./routes/backup'));
 app.use('/api/labour-rates',   require('./routes/civilLabourRates'));
 app.use('/api/mail',           require('./routes/mail'));
+app.use('/api/license',        require('./routes/license'));
 
 // Direct download endpoints for Windows & Mac builds
 app.get('/api/download/windows', (req, res) => {

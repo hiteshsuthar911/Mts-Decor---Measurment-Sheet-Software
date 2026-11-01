@@ -95,6 +95,16 @@ export function calculateAreaTotals(area = {}) {
   const finalLessAmount = roundNumber(lessAmount * multiplier, 2);
   const finalNetAmount = roundNumber(baseNetAmount * multiplier, 2);
 
+  // Ensure unit breakdown is scaled by area multiplier
+  const scaledUnitBreakdown = {};
+  Object.entries(unitBreakdown).forEach(([unit, d]) => {
+    scaledUnitBreakdown[unit] = {
+      gross: roundNumber(d.gross * multiplier, 2),
+      less: roundNumber(d.less * multiplier, 2),
+      net: roundNumber((d.gross - d.less) * multiplier, 2)
+    };
+  });
+
   return {
     multiplier,
     baseGrossQty: roundNumber(grossQty, 2),
@@ -109,7 +119,7 @@ export function calculateAreaTotals(area = {}) {
     grossAmount: finalGrossAmount,
     lessAmount: finalLessAmount,
     netAmount: finalNetAmount,
-    unitBreakdown
+    unitBreakdown: scaledUnitBreakdown
   };
 }
 
@@ -131,6 +141,8 @@ export function calculateProjectGrandTotals(rawAreas = [], billingMode = false, 
 
   areas.forEach(area => {
     const areaTotals = calculateAreaTotals(area);
+    const multiplier = Math.max(1, parseFloat(area?.multiplier) || 1);
+
     totalGrossQty += areaTotals.grossQty;
     totalLessQty += areaTotals.lessQty;
     totalNetQty += areaTotals.netQty;
@@ -138,7 +150,7 @@ export function calculateProjectGrandTotals(rawAreas = [], billingMode = false, 
     totalNetAmount += areaTotals.netAmount;
     totalLineItems += (area.items || []).length;
 
-    // Unit roll-up
+    // Unit roll-up (already scaled by multiplier in areaTotals)
     Object.entries(areaTotals.unitBreakdown).forEach(([unit, data]) => {
       if (!unitRollup[unit]) unitRollup[unit] = { gross: 0, less: 0, net: 0 };
       unitRollup[unit].gross = roundNumber(unitRollup[unit].gross + data.gross, 2);
@@ -164,8 +176,8 @@ export function calculateProjectGrandTotals(rawAreas = [], billingMode = false, 
       const unit = item.unit || 'SFT';
       const rollupKey = `${effectiveCategory} - ${unit}`;
       const isLess = item.isLess === true;
-      const signedTotal = isLess ? -lineTotal : lineTotal;
-      const signedAmount = isLess ? -lineAmount : lineAmount;
+      const signedTotal = (isLess ? -lineTotal : lineTotal) * multiplier;
+      const signedAmount = (isLess ? -lineAmount : lineAmount) * multiplier;
 
       if (!categoryRollup[rollupKey]) {
         categoryRollup[rollupKey] = {
@@ -181,12 +193,26 @@ export function calculateProjectGrandTotals(rawAreas = [], billingMode = false, 
       categoryRollup[rollupKey].totalQty = roundNumber(categoryRollup[rollupKey].totalQty + signedTotal, 2);
       categoryRollup[rollupKey].totalAmount = roundNumber(categoryRollup[rollupKey].totalAmount + signedAmount, 2);
       categoryRollup[rollupKey].itemsCount += 1;
-      if (area.flat) categoryRollup[rollupKey].flatUnits.add(area.flat);
+      if (area.flat) {
+        String(area.flat)
+          .split(/[,/]+/)
+          .map(f => f.trim())
+          .filter(Boolean)
+          .forEach(f => categoryRollup[rollupKey].flatUnits.add(f));
+      }
     });
   });
 
-  const taxAmount = billingMode ? roundNumber((totalNetAmount * (parseFloat(taxPercent) || 0)) / 100, 2) : 0;
+  const parsedTax = Math.max(0, parseFloat(taxPercent) || 0);
+  const taxAmount = billingMode && parsedTax > 0 ? roundNumber((totalNetAmount * parsedTax) / 100, 2) : 0;
   const grandTotalPayable = billingMode ? roundNumber(totalNetAmount + taxAmount, 2) : totalNetQty;
+
+  const distinctUnits = Object.keys(unitRollup);
+  const isMultiUnit = distinctUnits.length > 1;
+  const unitRollupSummary = distinctUnits
+    .filter(u => Math.abs(unitRollup[u].net) > 0.0001)
+    .map(u => `${formatNumber(unitRollup[u].net)} ${u}`)
+    .join(' • ');
 
   return {
     totalGrossQty: roundNumber(totalGrossQty, 2),
@@ -195,9 +221,12 @@ export function calculateProjectGrandTotals(rawAreas = [], billingMode = false, 
     totalGrossAmount: roundNumber(totalGrossAmount, 2),
     totalNetAmount: roundNumber(totalNetAmount, 2),
     taxAmount,
+    taxPercent: parsedTax,
     grandTotalPayable,
     totalLineItems,
     unitRollup,
+    isMultiUnit,
+    unitRollupSummary,
     categoryRollup: Object.values(categoryRollup).map(c => ({
       parentCategory: c.parentCategory,
       unit: c.unit,
@@ -205,7 +234,9 @@ export function calculateProjectGrandTotals(rawAreas = [], billingMode = false, 
       totalAmount: c.totalAmount,
       itemsCount: c.itemsCount,
       flatCount: c.flatUnits.size,
-      flatsList: Array.from(c.flatUnits).join(', ')
+      flatsList: Array.from(c.flatUnits)
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+        .join(', ')
     })),
     floorRollup
   };

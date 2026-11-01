@@ -1,4 +1,4 @@
-// Converts numbers into standard Indian currency words (e.g. ₹5,40,750 => "Rupees Five Lakh Forty Thousand Seven Hundred and Fifty Only")
+// Converts numbers into standard Indian currency words (e.g. ₹5,40,750.50 => "Rupees Five Lakh Forty Thousand Seven Hundred Fifty and Paise Fifty Only")
 
 const units = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
 const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
@@ -19,11 +19,8 @@ function convertLessThanThousand(num) {
   return str.trim();
 }
 
-export function numberToIndianWords(amount) {
-  const num = Math.round(parseFloat(amount) || 0);
-  if (num === 0) return 'Zero Rupees Only';
-  if (num < 0) return 'Negative ' + numberToIndianWords(Math.abs(num));
-
+function convertIntegerToWords(num) {
+  if (num === 0) return 'Zero';
   let remaining = num;
   let words = '';
 
@@ -41,7 +38,7 @@ export function numberToIndianWords(amount) {
     remaining %= 100000;
   }
 
-  // Thousands (1,00,00)
+  // Thousands (1,000)
   const thousands = Math.floor(remaining / 1000);
   if (thousands > 0) {
     words += convertLessThanThousand(thousands) + ' Thousand ';
@@ -53,5 +50,26 @@ export function numberToIndianWords(amount) {
     words += convertLessThanThousand(remaining) + ' ';
   }
 
-  return 'Rupees ' + words.trim() + ' Only';
+  return words.trim();
+}
+
+export function numberToIndianWords(amount) {
+  const val = parseFloat(amount);
+  if (isNaN(val) || val === 0) return 'Rupees Zero Only';
+  if (val < 0) return 'Negative ' + numberToIndianWords(Math.abs(val));
+
+  // Precise 2-decimal split to avoid floating point inaccuracies
+  const rounded = Math.round((val + Number.EPSILON) * 100) / 100;
+  const rupees = Math.floor(rounded);
+  const paise = Math.round((rounded - rupees) * 100);
+
+  const rupeesWords = rupees > 0 ? convertIntegerToWords(rupees) : 'Zero';
+  let result = `Rupees ${rupeesWords}`;
+
+  if (paise > 0) {
+    const paiseWords = convertLessThanThousand(paise);
+    result += ` and Paise ${paiseWords}`;
+  }
+
+  return result + ' Only';
 }

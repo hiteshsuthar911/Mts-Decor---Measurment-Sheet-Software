@@ -171,23 +171,24 @@ body {
   font-family: var(--ms-font-family);
 }
 
-/* ── TOOLBAR ROW (Excel Quick Access / Title Bar) ───────── */
+/* ── TOOLBAR ROW (Modern SaaS Quick Access & Navigation Bar) ───────── */
 .ms-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px;
-  height: 48px;
+  padding: 0 16px;
+  height: 52px;
   background: #ffffff;
   border-bottom: 1px solid #e2e8f0;
-  gap: 8px;
+  gap: 10px;
   position: relative;
+  transition: all 0.2s ease;
 }
 
 .ms-tl, .ms-tr {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
 .ms-tl {
@@ -202,33 +203,33 @@ body {
 .ms-brand {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   text-decoration: none;
   flex-shrink: 0;
 }
 .ms-brand-logo {
-  height: 22px;
+  height: 24px;
   object-fit: contain;
 }
 .ms-brand-pill {
-  background: linear-gradient(135deg, #107c41 0%, #0b6a37 100%);
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
   color: #ffffff;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.5px;
   padding: 3px 8px;
-  border-radius: 4px;
+  border-radius: 6px;
   white-space: nowrap;
-  box-shadow: 0 1px 3px rgba(16, 124, 65, 0.25);
+  box-shadow: 0 1px 3px rgba(5, 150, 105, 0.3);
 }
 
 /* Vertical separator */
 .ms-vsep {
   width: 1px;
-  height: 20px;
+  height: 22px;
   background: #e2e8f0;
   flex-shrink: 0;
-  margin: 0 3px;
+  margin: 0 4px;
 }
 
 /* Project info */
@@ -240,13 +241,16 @@ body {
 }
 .ms-proj-name {
   color: #0f172a;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 220px;
+  max-width: 200px;
+}
+@media (min-width: 1400px) {
+  .ms-proj-name { max-width: 280px; }
 }
 .ms-mine-chip {
   background: #e0e7ff;
@@ -315,17 +319,18 @@ body {
 .ms-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 6px;
   border: 1px solid transparent;
-  border-radius: 5px;
-  font-size: 11px;
+  border-radius: 6px;
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
   text-transform: uppercase;
-  padding: 5px 10px;
+  padding: 6px 11px;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
   line-height: 1.1;
   text-decoration: none;
 }
@@ -333,19 +338,19 @@ body {
 
 /* Excel Green Save Button */
 .ms-btn-save {
-  background: linear-gradient(135deg, #107c41 0%, #0b6a37 100%);
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
   color: #ffffff !important;
-  border: 1px solid #0b6a37;
-  box-shadow: 0 1px 4px rgba(16, 124, 65, 0.25);
+  border: 1px solid #047857;
+  box-shadow: 0 1px 3px rgba(5, 150, 105, 0.25);
   font-weight: 800;
   flex-shrink: 0 !important;
   display: inline-flex !important;
   align-items: center;
 }
 .ms-btn-save:hover:not(:disabled) {
-  background: linear-gradient(135deg, #0b6a37 0%, #08522b 100%);
+  background: linear-gradient(135deg, #047857 0%, #065f46 100%);
   color: #ffffff !important;
-  box-shadow: 0 2px 6px rgba(16, 124, 65, 0.35);
+  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.35);
   transform: translateY(-1px);
 }
 
@@ -479,50 +484,51 @@ body {
   display: inline-flex;
   align-items: center;
   background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 2px;
-  gap: 2px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 3px;
+  gap: 3px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .ms-nav-seg-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   background: transparent;
   border: none;
-  color: #475569;
-  font-size: 11px;
+  color: #64748b;
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.2px;
-  padding: 4px 10px;
-  border-radius: 4px;
+  letter-spacing: 0.1px;
+  padding: 5px 12px;
+  border-radius: 6px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
   line-height: 1.2;
 }
 
 .ms-nav-seg-btn:hover {
-  background: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.8);
   color: #0f172a;
 }
 
 .ms-nav-seg-btn.active {
   background: #ffffff;
-  color: #107c41;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  color: #0f172a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
   font-weight: 800;
 }
 
 .ms-nav-seg-count {
-  background: #107c41;
+  background: #2563eb;
   color: #ffffff;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: 10px;
-  line-height: 1.1;
+  line-height: 1.2;
 }
 
 .ent-inline-select {
@@ -1036,6 +1042,7 @@ body {
 .sheet-grid-table {
   border-collapse: collapse !important;
   width: 100%;
+  font-variant-numeric: tabular-nums;
 }
 
 .sheet-grid-table th,
@@ -3096,13 +3103,14 @@ input::placeholder {
   background: #fecaca !important;
 }
 
-/* ── In-Between Hover Insert & Paste Dropzone (Excel / Notion style) ── */
+/* ── In-Between Hover Insert & Paste Dropzone (Clean Left-Anchored) ── */
 .xls-inbetween-row {
   height: 0 !important;
   line-height: 0 !important;
   padding: 0 !important;
   margin: 0 !important;
   border: none !important;
+  pointer-events: none !important;
 }
 
 .xls-inbetween-row td {
@@ -3113,6 +3121,7 @@ input::placeholder {
   line-height: 0 !important;
   position: relative !important;
   overflow: visible !important;
+  pointer-events: none !important;
 }
 
 .xls-inbetween-wrap {
@@ -3120,90 +3129,109 @@ input::placeholder {
   width: 100%;
   height: 0;
   overflow: visible;
-}
-
-.xls-inbetween-hitbox {
-  position: absolute;
-  top: -10px;
-  left: 0;
-  right: 0;
-  height: 20px;
-  z-index: 25;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  cursor: pointer;
-  transition: opacity 0.15s ease-in-out;
-  pointer-events: auto;
-}
-
-/* Subtle left indicator dot when clipboard has items */
-.xls-inbetween-row.has-clipboard .xls-inbetween-hitbox::before {
-  content: '';
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #2563eb;
-  opacity: 0.45;
-  transition: opacity 0.12s, transform 0.12s;
-}
-
-.xls-inbetween-hitbox:hover {
-  opacity: 1 !important;
-}
-
-.xls-inbetween-hitbox:hover::before {
-  opacity: 0;
+  pointer-events: none;
 }
 
 .xls-inbetween-line {
-  flex: 1;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   height: 2px;
-  background: #2563eb;
-  box-shadow: 0 0 6px rgba(37, 99, 235, 0.45);
+  background: #3b82f6;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease-in-out;
+}
+
+.xls-inbetween-left-anchor {
+  position: absolute;
+  top: -11px;
+  left: 10px;
+  z-index: 30;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out, transform 0.12s ease;
+}
+
+/* On hover over the left anchor or left edge of the row */
+.xls-inbetween-left-anchor:hover,
+.xls-inbetween-row:hover .xls-inbetween-left-anchor {
+  opacity: 1;
+}
+
+.xls-inbetween-left-anchor:hover ~ .xls-inbetween-line,
+.xls-inbetween-row:hover .xls-inbetween-line {
+  opacity: 0.6;
+}
+
+/* When clipboard has items, show subtle left indicator dot */
+.xls-inbetween-row.has-clipboard .xls-inbetween-left-anchor {
+  opacity: 0.85;
 }
 
 .xls-inbetween-pill {
   border: none;
-  border-radius: 9999px;
-  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.3px;
-  padding: 3px 14px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.95);
-  transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.12s ease;
+  justify-content: center;
+  gap: 4px;
   user-select: none;
-  margin: 0 6px;
-  line-height: 1.4;
-}
-
-.xls-inbetween-pill:hover {
-  transform: scale(1.05);
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.5), 0 0 0 1.5px #ffffff;
-}
-
-.xls-inbetween-pill:active {
-  transform: scale(0.97);
+  pointer-events: auto;
 }
 
 .xls-inbetween-pill--paste {
+  border-radius: 9999px;
+  font-size: 11px;
+  letter-spacing: 0.2px;
+  padding: 2px 10px;
   background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   color: #ffffff;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.45), 0 0 0 1.5px #ffffff;
+  transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.xls-inbetween-pill--add {
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+.xls-inbetween-pill--paste:hover {
+  transform: scale(1.08);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.6), 0 0 0 2px #ffffff;
+}
+
+.xls-inbetween-pill--add-circle {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 14px;
+  background: #0284c7;
   color: #ffffff;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.4), 0 0 0 1.5px #ffffff;
+  transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1), background 0.12s;
+}
+
+.xls-inbetween-pill--add-circle:hover {
+  transform: scale(1.15);
+  background: #0369a1;
+  box-shadow: 0 3px 8px rgba(2, 132, 199, 0.6), 0 0 0 2px #ffffff;
+}
+
+/* Action button paste below */
+.xls-action-btn--paste-below {
+  background: #eff6ff !important;
+  border-color: #93c5fd !important;
+  color: #1d4ed8 !important;
+}
+
+.xls-action-btn--paste-below:hover {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.xls-action-btn--paste-below:hover i {
+  color: #ffffff !important;
 }
 
 /* Flash animation when items are pasted */

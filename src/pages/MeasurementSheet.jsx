@@ -153,7 +153,7 @@ export default function MeasurementSheet() {
         settings: {
           billingMode: false,
           currencySymbol: '₹',
-          taxPercent: 18,
+          taxPercent: 0,
           ...(rawData.settings || {})
         },
         areas: Array.isArray(rawData.areas) && rawData.areas.length > 0
@@ -540,26 +540,30 @@ export default function MeasurementSheet() {
   const handleToggleBillingMode = (enable, taxPercent) => {
     setAndSave(prev => ({
       ...prev,
-      settings: { ...prev.settings, billingMode: enable, taxPercent: taxPercent !== undefined ? taxPercent : prev.settings?.taxPercent || 18 }
+      settings: { ...prev.settings, billingMode: enable, taxPercent: taxPercent !== undefined ? taxPercent : (prev.settings?.taxPercent !== undefined ? prev.settings.taxPercent : 0) }
     }));
     showToast(enable ? 'RA BILL MODE ENABLED' : 'MEASUREMENT SHEET MODE ACTIVE');
   };
 
   const handleAddNewArea = (targetCategory = null, forceNewPage = false) => {
     // Guard: reject event objects or non-string values accidentally passed as targetCategory
-    const safeCategory = (targetCategory && typeof targetCategory === 'string') ? targetCategory : null;
-    const newArea = createEmptyArea();
+    let category = (targetCategory && typeof targetCategory === 'string') ? targetCategory : null;
+    let floor = '';
+    let flat = '';
     if (projectData.areas?.length > 0) {
       const last = projectData.areas[projectData.areas.length - 1];
-      newArea.floor = last.floor || '';
-      newArea.flat = last.flat || '';
-      newArea.room = '';
-      if (safeCategory) {
-        newArea.parentCategory = safeCategory;
-      } else {
-        newArea.parentCategory = (typeof last.parentCategory === 'string' && last.parentCategory) ? last.parentCategory : 'Floor Tiles';
+      floor = last.floor || '';
+      flat = last.flat || '';
+      if (!category) {
+        category = (typeof last.parentCategory === 'string' && last.parentCategory) ? last.parentCategory : 'Floor Tiles';
       }
+    } else if (!category) {
+      category = 'Floor Tiles';
     }
+
+    const newArea = createEmptyArea(category);
+    newArea.floor = floor;
+    newArea.flat = flat;
     if (forceNewPage) {
       newArea.startNewPage = true;
     }
@@ -572,10 +576,9 @@ export default function MeasurementSheet() {
   };
 
   const handleAddAreaToPage = (page) => {
-    const newArea = createEmptyArea();
+    const newArea = createEmptyArea(page?.category || 'Floor Tiles');
     newArea.floor = page.floor || '';
     newArea.flat = page.flat || '';
-    newArea.parentCategory = page.category || 'Floor Tiles';
     newArea.room = '';
 
     const pageAreaIds = (page.areas || []).map(a => a.id);
@@ -1054,9 +1057,359 @@ export default function MeasurementSheet() {
           currencySymbol={projectData.settings?.currencySymbol}
           onClose={() => setIsPrintView(false)}
           initialViewMode={printInitialMode}
+          onUpdateTaxPercent={(newTax) => {
+            setAndSave(prev => ({
+              ...prev,
+              settings: {
+                ...prev.settings,
+                taxPercent: newTax
+              }
+            }));
+          }}
         />
       ) : (
         <main className="container-fluid flex-grow-1 px-2 px-md-3 pt-2">
+
+          {/* ══════════════════════════════════════════════════════════ */}
+          {/* UNIFIED WORKBOOK COMMAND BAR                               */}
+          {/* Seamlessly integrates Section Switcher & Sheet Navigator   */}
+          {/* ══════════════════════════════════════════════════════════ */}
+          {(() => {
+            const isMeasurementsMode = activeSection === 'measurements' || activeSection === 'all';
+            const hasMultipleSheets = pagesList.length > 1;
+
+            const currentPageIdx = activeSheetPage === 'ALL'
+              ? -1
+              : pagesList.findIndex(p => p.pageNumber === Number(activeSheetPage));
+            const currentPg = currentPageIdx >= 0 ? pagesList[currentPageIdx] : null;
+            const posLabel = activeSheetPage === 'ALL'
+              ? 'All Sheets'
+              : currentPg ? `P${currentPg.pageNumber}: ${currentPg.category}` : 'Select Sheet';
+            const posCounter = activeSheetPage === 'ALL'
+              ? `ALL · ${pagesList.length}`
+              : `${currentPageIdx + 1} / ${pagesList.length}`;
+
+            const goPrev = () => {
+              if (activeSheetPage === 'ALL') { setActiveSheetPage(pagesList[pagesList.length - 1].pageNumber); return; }
+              if (currentPageIdx <= 0) { setActiveSheetPage('ALL'); return; }
+              setActiveSheetPage(pagesList[currentPageIdx - 1].pageNumber);
+            };
+            const goNext = () => {
+              if (activeSheetPage === 'ALL') { setActiveSheetPage(pagesList[0].pageNumber); return; }
+              if (currentPageIdx >= pagesList.length - 1) { setActiveSheetPage('ALL'); return; }
+              setActiveSheetPage(pagesList[currentPageIdx + 1].pageNumber);
+            };
+
+            const filteredPages = sheetSearchQuery
+              ? pagesList.filter(pg => `P${pg.pageNumber} ${pg.category}`.toLowerCase().includes(sheetSearchQuery.toLowerCase()))
+              : pagesList;
+
+            return (
+              <div
+                className="unified-workbook-bar bg-white border rounded-3 shadow-xs mb-3 p-2 px-3"
+                ref={sheetDropdownRef}
+                style={{ position: 'relative' }}
+              >
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  {/* Left Cluster: Section Tabs & Sheet Navigator */}
+                  <div className="d-flex flex-wrap align-items-center gap-2 flex-grow-1 flex-md-grow-0">
+                    {/* 1. Core Section Switcher Tabs */}
+                    <div className="ms-nav-segmented" style={{ touchAction: 'manipulation' }}>
+                      <button
+                        type="button"
+                        className={`ms-nav-seg-btn ${activeSection === 'info' ? 'active' : ''}`}
+                        onClick={() => setActiveSection('info')}
+                        title="Project Details & Specifications (Page 1)"
+                      >
+                        <i className="bi bi-card-heading me-1.5" />
+                        <span>1. Info</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`ms-nav-seg-btn ${activeSection === 'measurements' ? 'active' : ''}`}
+                        onClick={() => setActiveSection('measurements')}
+                        title="Measurement Book & Areas (Page 2)"
+                      >
+                        <i className="bi bi-grid-3x3 me-1.5" />
+                        <span>2. Measurements</span>
+                        {(projectData?.areas?.length > 0 || grandTotals?.totalLineItems > 0) && (
+                          <span className="ms-nav-seg-count ms-1">
+                            {grandTotals?.totalLineItems || projectData?.areas?.length || 0}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className={`ms-nav-seg-btn ${activeSection === 'summary' ? 'active' : ''}`}
+                        onClick={() => setActiveSection('summary')}
+                        title="Financial Abstract & Grand Totals (Page 3)"
+                      >
+                        <i className="bi bi-pie-chart-fill text-warning me-1.5" />
+                        <span>3. Summary</span>
+                      </button>
+                    </div>
+
+                    {/* 2. Sheet Navigator (Inline when in Measurements mode) */}
+                    {isMeasurementsMode && hasMultipleSheets && (
+                      <div className="d-flex align-items-center gap-1 ms-sm-1">
+                        <div className="vr d-none d-sm-block opacity-25 me-1" style={{ height: '22px' }} />
+
+                        {/* Prev Sheet Arrow */}
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary p-0 d-flex align-items-center justify-content-center"
+                          style={{ width: '32px', height: '32px', borderRadius: '7px' }}
+                          onClick={goPrev}
+                          title="Previous Sheet"
+                        >
+                          <i className="bi bi-chevron-left" style={{ fontSize: '11px' }} />
+                        </button>
+
+                        {/* Current Sheet Dropdown Trigger & Anchored Dropdown Menu */}
+                        <div className="position-relative" ref={sheetDropdownRef}>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${sheetDropdownOpen ? 'btn-primary text-white shadow-xs' : 'btn-light border'} d-flex align-items-center gap-2 px-2.5`}
+                            style={{ height: '32px', borderRadius: '7px', minWidth: '150px', maxWidth: '280px' }}
+                            onClick={() => { setSheetDropdownOpen(o => !o); setSheetSearchQuery(''); }}
+                            title={posLabel}
+                          >
+                            <i className={`bi ${activeSheetPage === 'ALL' ? 'bi-collection-fill' : 'bi-file-earmark-text-fill'} ${sheetDropdownOpen ? 'text-white' : 'text-primary'}`} style={{ fontSize: '12px' }} />
+                            <span className="fw-bold extra-small text-truncate text-start flex-grow-1">
+                              {posLabel}
+                            </span>
+                            <span className={`badge ${sheetDropdownOpen ? 'bg-white text-primary' : 'bg-secondary-subtle text-secondary'} extra-small fw-semibold`} style={{ fontSize: '9.5px' }}>
+                              {posCounter}
+                            </span>
+                            <i className={`bi ${sheetDropdownOpen ? 'bi-chevron-up' : 'bi-chevron-down'} extra-small ${sheetDropdownOpen ? 'text-white' : 'text-muted'}`} />
+                          </button>
+
+                          {/* Dropdown Panel Anchored Directly to the Trigger */}
+                          {sheetDropdownOpen && (
+                            <div
+                              className="shadow-lg border rounded-3 bg-white overflow-hidden position-absolute"
+                              style={{
+                                top: 'calc(100% + 6px)',
+                                left: 0,
+                                width: '360px',
+                                maxWidth: 'calc(100vw - 32px)',
+                                zIndex: 1060
+                              }}
+                              onClick={e => e.stopPropagation()}
+                            >
+                              {/* 1. Clean Light Header */}
+                              <div className="p-2.5 px-3 bg-light border-bottom d-flex align-items-center justify-content-between">
+                                <div className="flex-grow-1 min-w-0 pe-2">
+                                  <div className="text-secondary extra-small fw-bold text-uppercase d-flex align-items-center gap-1" style={{ fontSize: '9.5px' }}>
+                                    <i className="bi bi-file-earmark-spreadsheet text-primary"></i>
+                                    <span>Workbook Sheets</span>
+                                  </div>
+                                  <div className="fw-bold small text-dark text-truncate mt-0.5" style={{ fontSize: '12.5px' }}>
+                                    {posLabel}
+                                  </div>
+                                </div>
+                                <span className="badge bg-primary text-white extra-small fw-bold px-2 py-1">
+                                  {posCounter}
+                                </span>
+                              </div>
+
+                              {/* 2. Search Box if > 4 pages */}
+                              {pagesList.length > 4 && (
+                                <div className="p-2 border-bottom bg-white">
+                                  <div className="input-group input-group-sm">
+                                    <span className="input-group-text bg-light border-end-0 text-muted px-2">
+                                      <i className="bi bi-search" style={{ fontSize: '11px' }}></i>
+                                    </span>
+                                    <input
+                                      autoFocus
+                                      type="text"
+                                      className="form-control border-start-0 py-1"
+                                      placeholder="Filter sheets by category..."
+                                      value={sheetSearchQuery}
+                                      onChange={e => setSheetSearchQuery(e.target.value)}
+                                      onKeyDown={e => {
+                                        if (e.key === 'Escape') { setSheetDropdownOpen(false); setSheetSearchQuery(''); }
+                                      }}
+                                      style={{ fontSize: '12px' }}
+                                    />
+                                    {sheetSearchQuery && (
+                                      <button
+                                        type="button"
+                                        className="btn btn-outline-secondary border-start-0 bg-light px-2"
+                                        onClick={() => setSheetSearchQuery('')}
+                                      >
+                                        <i className="bi bi-x-lg" style={{ fontSize: '10px' }}></i>
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* 3. Sheet Options List */}
+                              <div style={{ maxHeight: '250px', overflowY: 'auto' }}>
+                                {/* 'All Sheets' View Mode */}
+                                {!sheetSearchQuery && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className={`d-flex align-items-center gap-2.5 p-2 px-3 w-100 border-0 text-start transition-all ${
+                                        activeSheetPage === 'ALL'
+                                          ? 'bg-primary-subtle text-primary fw-bold'
+                                          : 'bg-white text-dark'
+                                      }`}
+                                      style={{
+                                        borderLeft: activeSheetPage === 'ALL' ? '3px solid #1e40af' : '3px solid transparent',
+                                        cursor: 'pointer'
+                                      }}
+                                      onClick={() => { setActiveSheetPage('ALL'); setSheetDropdownOpen(false); setSheetSearchQuery(''); }}
+                                    >
+                                      <div
+                                        className="d-flex align-items-center justify-content-center rounded-2 bg-primary text-white flex-shrink-0"
+                                        style={{ width: '28px', height: '28px' }}
+                                      >
+                                        <i className="bi bi-collection-fill" style={{ fontSize: '12px' }}></i>
+                                      </div>
+                                      <div className="flex-grow-1 min-w-0">
+                                        <div className="small fw-bold">All Sheets</div>
+                                        <div className="extra-small text-muted">View all {pagesList.length} pages in one sheet</div>
+                                      </div>
+                                      <span className="badge bg-secondary-subtle text-secondary extra-small fw-semibold">
+                                        {pagesList.length} sheets
+                                      </span>
+                                      {activeSheetPage === 'ALL' && (
+                                        <i className="bi bi-check-lg text-primary fw-bold ms-1" style={{ fontSize: '14px' }}></i>
+                                      )}
+                                    </button>
+                                    <div className="border-bottom my-1"></div>
+                                  </>
+                                )}
+
+                                {/* Empty state */}
+                                {filteredPages.length === 0 && (
+                                  <div className="text-center py-4 text-muted extra-small">
+                                    <i className="bi bi-search d-block mb-1 fs-5 text-secondary"></i>
+                                    No sheets matching &quot;{sheetSearchQuery}&quot;
+                                  </div>
+                                )}
+
+                                {/* Individual Pages */}
+                                {filteredPages.map((pg) => {
+                                  const isActive = activeSheetPage === pg.pageNumber;
+                                  return (
+                                    <button
+                                      key={pg.pageNumber}
+                                      type="button"
+                                      className={`d-flex align-items-center gap-2.5 p-2 px-3 w-100 border-0 text-start transition-all ${
+                                        isActive
+                                          ? 'bg-primary-subtle text-primary fw-bold'
+                                          : 'bg-white text-dark'
+                                      }`}
+                                      style={{
+                                        borderLeft: isActive ? '3px solid #1e40af' : '3px solid transparent',
+                                        cursor: 'pointer'
+                                      }}
+                                      onClick={() => { setActiveSheetPage(pg.pageNumber); setSheetDropdownOpen(false); setSheetSearchQuery(''); }}
+                                    >
+                                      <div
+                                        className={`d-flex align-items-center justify-content-center rounded-2 flex-shrink-0 ${
+                                          isActive ? 'bg-primary text-white fw-bold' : 'bg-light text-secondary border fw-bold'
+                                        }`}
+                                        style={{ width: '28px', height: '28px', fontSize: '11px' }}
+                                      >
+                                        P{pg.pageNumber}
+                                      </div>
+                                      <div className="flex-grow-1 min-w-0">
+                                        <div className="small fw-semibold text-truncate">{pg.category}</div>
+                                        <div className="extra-small text-muted">
+                                          Sheet {pg.pageNumber} &bull; {pg.areas.length} area{pg.areas.length !== 1 ? 's' : ''}
+                                        </div>
+                                      </div>
+                                      <span className="badge bg-secondary-subtle text-secondary extra-small">
+                                        {pg.areas.length}
+                                      </span>
+                                      {isActive && (
+                                        <i className="bi bi-check-lg text-primary fw-bold ms-1" style={{ fontSize: '14px' }}></i>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {/* 4. Clean Footer */}
+                              <div className="p-2 px-3 border-top bg-light d-flex align-items-center justify-content-between">
+                                <span className="extra-small text-muted fw-semibold">
+                                  <i className="bi bi-layers me-1 text-secondary"></i>
+                                  {pagesList.length} Sheets &bull; {projectData?.areas?.length || 0} Areas
+                                </span>
+                                {!readOnly && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-primary extra-small py-1 px-2.5 d-flex align-items-center gap-1 shadow-xs"
+                                    onClick={() => { handleAddNewSheetPage(); setSheetDropdownOpen(false); }}
+                                  >
+                                    <i className="bi bi-plus-lg"></i>
+                                    <span>New Sheet</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Next Sheet Arrow */}
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary p-0 d-flex align-items-center justify-content-center"
+                          style={{ width: '32px', height: '32px', borderRadius: '7px' }}
+                          onClick={goNext}
+                          title="Next Sheet"
+                        >
+                          <i className="bi bi-chevron-right" style={{ fontSize: '11px' }} />
+                        </button>
+
+                        {/* + New Sheet */}
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1 px-2 fw-semibold"
+                            style={{ height: '32px', borderRadius: '7px', fontSize: '11.5px' }}
+                            onClick={handleAddNewSheetPage}
+                            title="Add a new sheet page"
+                          >
+                            <i className="bi bi-plus-lg" />
+                            <span className="d-none d-lg-inline">New Sheet</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right Cluster: Overview Scope Badges */}
+                  <div className="d-flex align-items-center gap-1.5 ms-auto">
+                    <span className="badge bg-light text-secondary border px-2 py-1.5 extra-small d-inline-flex align-items-center gap-1">
+                      <i className="bi bi-layers text-primary" />
+                      <span>{projectData?.areas?.length || 0} Areas</span>
+                      <span className="text-muted">&bull;</span>
+                      <span>{grandTotals?.totalLineItems || 0} Items</span>
+                    </span>
+                    {grandTotals?.grandTotalNet > 0 && (
+                      <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1.5 extra-small fw-bold">
+                        {projectData?.settings?.currencySymbol || '₹'} {grandTotals?.grandTotalNet?.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Click-outside backdrop */}
+                {sheetDropdownOpen && (
+                  <div
+                    style={{ position: 'fixed', inset: 0, zIndex: 1040 }}
+                    onClick={() => { setSheetDropdownOpen(false); setSheetSearchQuery(''); }}
+                  />
+                )}
+              </div>
+            );
+          })()}
 
           {/* ══════════════════════════════════════════════════════════ */}
           {/* SECTION / PAGE 1: PROJECT DETAILS & QUICK STATS OVERVIEW */}
@@ -1078,484 +1431,6 @@ export default function MeasurementSheet() {
           {/* ══════════════════════════════════════════════════════════ */}
           {(activeSection === 'measurements' || activeSection === 'all') && (
             <div className="areas-container mb-4">
-              {/* ── Premium Sheet Navigator ── */}
-              {pagesList.length > 1 && (() => {
-                const filteredPages = sheetSearchQuery
-                  ? pagesList.filter(pg =>
-                      `P${pg.pageNumber} ${pg.category}`.toLowerCase().includes(sheetSearchQuery.toLowerCase())
-                    )
-                  : pagesList;
-
-                // Current position info
-                const currentPageIdx = activeSheetPage === 'ALL'
-                  ? -1
-                  : pagesList.findIndex(p => p.pageNumber === Number(activeSheetPage));
-                const currentPg = currentPageIdx >= 0 ? pagesList[currentPageIdx] : null;
-                const posLabel = activeSheetPage === 'ALL'
-                  ? 'All Sheets'
-                  : currentPg ? `P${currentPg.pageNumber}: ${currentPg.category}` : 'Select Sheet';
-                const posCounter = activeSheetPage === 'ALL'
-                  ? `ALL · ${pagesList.length}`
-                  : `${currentPageIdx + 1} / ${pagesList.length}`;
-
-                // Prev / Next helpers
-                const goPrev = () => {
-                  if (activeSheetPage === 'ALL') { setActiveSheetPage(pagesList[pagesList.length - 1].pageNumber); return; }
-                  if (currentPageIdx <= 0) { setActiveSheetPage('ALL'); return; }
-                  setActiveSheetPage(pagesList[currentPageIdx - 1].pageNumber);
-                };
-                const goNext = () => {
-                  if (activeSheetPage === 'ALL') { setActiveSheetPage(pagesList[0].pageNumber); return; }
-                  if (currentPageIdx >= pagesList.length - 1) { setActiveSheetPage('ALL'); return; }
-                  setActiveSheetPage(pagesList[currentPageIdx + 1].pageNumber);
-                };
-
-                // Color palette for page badges (cycles every 8)
-                const PAGE_COLORS = [
-                  { bg: 'linear-gradient(135deg,#7f56d9,#6941c6)', text: 'white' },
-                  { bg: 'linear-gradient(135deg,#0ea5e9,#0284c7)', text: 'white' },
-                  { bg: 'linear-gradient(135deg,#10b981,#059669)', text: 'white' },
-                  { bg: 'linear-gradient(135deg,#f59e0b,#d97706)', text: 'white' },
-                  { bg: 'linear-gradient(135deg,#ef4444,#dc2626)', text: 'white' },
-                  { bg: 'linear-gradient(135deg,#ec4899,#db2777)', text: 'white' },
-                  { bg: 'linear-gradient(135deg,#14b8a6,#0d9488)', text: 'white' },
-                  { bg: 'linear-gradient(135deg,#8b5cf6,#7c3aed)', text: 'white' },
-                ];
-                const pageColor = (num) => PAGE_COLORS[(num - 1) % PAGE_COLORS.length];
-
-                // Progress %
-                const progressPct = activeSheetPage === 'ALL' ? 0
-                  : Math.round(((currentPageIdx + 1) / pagesList.length) * 100);
-
-                return (
-                  <div
-                    className="xls-workbook-tabs mb-2"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      flexWrap: 'nowrap',
-                      padding: '5px 8px',
-                      borderRadius: '12px',
-                      background: 'linear-gradient(135deg, #f8f7ff 0%, #f1f5f9 100%)',
-                      border: '1.5px solid #ddd6fe',
-                      boxShadow: '0 2px 8px rgba(127,86,217,0.08)',
-                      position: 'relative',
-                    }}
-                    ref={sheetDropdownRef}
-                  >
-                    <style>{`
-                      /* ── Trigger ── */
-                      .sdd-trigger {
-                        height: 34px; padding: 0 10px;
-                        border-radius: 9px; border: 1.5px solid #c4b5fd;
-                        background: white; color: #0d0620;
-                        font-size: 12px; font-weight: 700; letter-spacing: 0.3px;
-                        text-transform: uppercase; cursor: pointer;
-                        display: flex; align-items: center; gap: 6px;
-                        min-width: 0; max-width: 320px; flex: 1 1 auto;
-                        box-shadow: 0 1px 3px rgba(127,86,217,0.1);
-                        transition: all 0.15s ease;
-                        white-space: nowrap; overflow: hidden;
-                        position: relative;
-                      }
-                      .sdd-trigger:hover { border-color: #7f56d9; box-shadow: 0 2px 8px rgba(127,86,217,0.18); }
-                      .sdd-trigger.open  { border-color: #7f56d9; box-shadow: 0 0 0 3px rgba(127,86,217,0.16); }
-                      .sdd-label { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
-                      .sdd-pos   { font-size:10px; color:#9c84cc; font-weight:600; flex-shrink:0; padding:1px 6px; background:#f3f0ff; border-radius:5px; }
-                      .sdd-chevron { flex-shrink:0; font-size:11px; color:#6941c6; transition:transform 0.2s ease; }
-                      .sdd-chevron.open { transform: rotate(180deg); }
-
-                      /* Progress strip under trigger */
-                      .sdd-progress {
-                        position: absolute; bottom: 0; left: 0; height: 2px;
-                        background: linear-gradient(90deg, #7f56d9, #c4b5fd);
-                        border-radius: 0 0 8px 8px; transition: width 0.3s ease;
-                      }
-
-                      /* ── Nav arrows ── */
-                      .sdd-nav {
-                        width: 30px; height: 34px; border-radius: 9px;
-                        border: 1.5px solid #ddd6fe;
-                        background: white; color: #6941c6;
-                        display: flex; align-items: center; justify-content: center;
-                        cursor: pointer; font-size: 11px; flex-shrink: 0;
-                        transition: all 0.14s ease;
-                        box-shadow: 0 1px 3px rgba(127,86,217,0.08);
-                      }
-                      .sdd-nav:hover { background: #ede9fe; border-color: #c4b5fd; transform: scale(1.06); }
-                      .sdd-nav:active { transform: scale(0.96); }
-
-                      /* ── Label pill ── */
-                      .sdd-icon-label {
-                        display:flex; align-items:center; gap:5px; flex-shrink:0;
-                        font-size:11px; font-weight:800; letter-spacing:0.5px;
-                        color:white; text-transform:uppercase;
-                        background: linear-gradient(135deg,#7f56d9,#6941c6);
-                        padding:0 10px; height:34px; border-radius:9px;
-                        box-shadow: 0 2px 6px rgba(105,65,198,0.25);
-                      }
-
-                      /* ── Stats badge & New Sheet btn ── */
-                      .sdd-stats-badge {
-                        background: rgba(127,86,217,0.08); color: #6941c6;
-                        border: 1px solid rgba(127,86,217,0.18); border-radius: 7px;
-                        padding: 4px 8px; font-weight: 700; font-size: 11px;
-                        white-space: nowrap; flex-shrink: 0; display: inline-flex;
-                        align-items: center; height: 34px;
-                      }
-                      .sdd-new-sheet-btn {
-                        height: 34px; padding: 0 10px; border-radius: 9px;
-                        border: 1.5px solid #c4b5fd; background: white; color: #6941c6;
-                        font-size: 12px; font-weight: 700; cursor: pointer;
-                        display: flex; align-items: center; gap: 5px;
-                        white-space: nowrap; flex-shrink: 0;
-                        box-shadow: 0 1px 3px rgba(127,86,217,0.1);
-                        transition: all 0.14s ease;
-                      }
-                      .sdd-new-sheet-btn:hover { background: #ede9fe; border-color: #7f56d9; }
-
-                      /* ── Panel ── */
-                      .sdd-panel {
-                        position: absolute; top: calc(100% + 8px); left: 38px;
-                        width: 380px; max-width: calc(100vw - 32px);
-                        background: white; border-radius: 16px;
-                        border: 1.5px solid #e0d9ff;
-                        box-shadow: 0 20px 60px rgba(0,0,0,0.16), 0 4px 16px rgba(127,86,217,0.12), 0 0 0 1px rgba(127,86,217,0.05);
-                        z-index: 9999; overflow: hidden;
-                        animation: sddSlide 0.2s cubic-bezier(0.22,1,0.36,1);
-                      }
-                      @keyframes sddSlide {
-                        from { opacity:0; transform: translateY(-8px) scale(0.97); }
-                        to   { opacity:1; transform: translateY(0) scale(1); }
-                      }
-
-                      /* Panel header */
-                      .sdd-panel-header {
-                        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #2d1b69 100%);
-                        padding: 12px 14px 10px;
-                        position: relative; overflow: hidden;
-                      }
-                      .sdd-panel-header::before {
-                        content:''; position:absolute; width:160px; height:160px; border-radius:50%;
-                        background: radial-gradient(circle, rgba(127,86,217,0.2) 0%, transparent 70%);
-                        top:-60px; right:-30px; pointer-events:none;
-                      }
-                      .sdd-panel-header-content { padding-right: 50px; }
-                      .sdd-panel-title { font-size:10px; font-weight:800; color:rgba(255,255,255,0.5); text-transform:uppercase; letter-spacing:0.8px; }
-                      .sdd-panel-current { font-size:13.5px; font-weight:800; color:white; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-                      .sdd-panel-meta { font-size:9.5px; color:rgba(255,255,255,0.5); margin-top:2px; text-transform:uppercase; letter-spacing:0.5px; }
-                      .sdd-panel-pos-badge {
-                        position:absolute; top:12px; right:12px;
-                        background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.2);
-                        border-radius:20px; padding:2px 8px;
-                        font-size:10.5px; font-weight:700; color:white;
-                        z-index:1;
-                      }
-
-                      /* Search */
-                      .sdd-search-wrap { padding:8px 10px; border-bottom:1px solid #f3f0ff; background:#faf8ff; position:relative; }
-                      .sdd-search {
-                        width:100%; height:32px;
-                        border:1.5px solid #ddd6fe; border-radius:9px;
-                        padding:0 10px 0 30px; font-size:12px; font-weight:600;
-                        color:#0d0620; background:white; outline:none; transition:border 0.15s;
-                      }
-                      .sdd-search:focus { border-color:#7f56d9; box-shadow: 0 0 0 3px rgba(127,86,217,0.1); }
-                      .sdd-search-icon { position:absolute; left:20px; top:50%; transform:translateY(-50%); color:#9c84cc; font-size:12px; pointer-events:none; }
-                      .sdd-search-clear {
-                        position:absolute; right:18px; top:50%; transform:translateY(-50%);
-                        background:none; border:none; cursor:pointer; color:#9c84cc; font-size:12px; padding:2px;
-                      }
-
-                      /* List */
-                      .sdd-list { max-height:220px; overflow-y:auto; padding:4px 0; -webkit-overflow-scrolling:touch; }
-                      .sdd-list::-webkit-scrollbar { width:4px; }
-                      .sdd-list::-webkit-scrollbar-track { background:transparent; }
-                      .sdd-list::-webkit-scrollbar-thumb { background:#ddd6fe; border-radius:4px; }
-
-                      /* Options */
-                      .sdd-opt {
-                        display:flex; align-items:center; gap:8px; padding:6px 12px;
-                        cursor:pointer; transition:background 0.1s; border:none;
-                        background:none; width:100%; text-align:left;
-                      }
-                      .sdd-opt:hover   { background:#f5f0ff; }
-                      .sdd-opt.active  { background:#ede9fe; }
-                      .sdd-opt.focused { background:#f0ebff; outline:none; }
-
-                      .sdd-opt-badge {
-                        flex-shrink:0; width:28px; height:28px; border-radius:7px;
-                        font-size:9.5px; font-weight:800; display:flex; align-items:center; justify-content:center;
-                        letter-spacing:0.2px; color:white;
-                      }
-                      .sdd-opt-info { flex:1; min-width:0; }
-                      .sdd-opt-name {
-                        font-size:11.5px; font-weight:700; color:#0d0620;
-                        text-transform:uppercase; letter-spacing:0.3px;
-                        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-                      }
-                      .sdd-opt-sub { font-size:9.5px; color:#7a7a9a; text-transform:uppercase; letter-spacing:0.3px; margin-top:1px; }
-                      .sdd-opt-count {
-                        flex-shrink:0; border-radius:5px; font-size:9.5px; font-weight:700;
-                        padding:2px 6px; white-space:nowrap;
-                        background:rgba(127,86,217,0.08); color:#6941c6; border:1px solid rgba(127,86,217,0.15);
-                      }
-                      .sdd-opt-check { flex-shrink:0; color:#7f56d9; font-size:13px; }
-
-                      .sdd-divider { height:1px; background:#f3f0ff; margin:2px 0; }
-                      .sdd-empty { text-align:center; padding:18px 0; font-size:10.5px; color:#9c84cc; text-transform:uppercase; letter-spacing:0.5px; }
-
-                      /* Footer */
-                      .sdd-panel-footer {
-                        padding:7px 12px; border-top:1px solid #f3f0ff; background:#faf8ff;
-                        display:flex; align-items:center; justify-content:space-between; gap:6px;
-                      }
-                      .sdd-panel-footer-tip { font-size:9.5px; color:#9c84cc; text-transform:uppercase; letter-spacing:0.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-                      .sdd-panel-add-btn {
-                        height:26px; padding:0 9px; border-radius:7px; border:none;
-                        background:linear-gradient(135deg,#7f56d9,#6941c6); color:white;
-                        font-size:10px; font-weight:700; cursor:pointer;
-                        display:flex; align-items:center; gap:4px; flex-shrink:0;
-                        transition:opacity 0.15s;
-                      }
-                      .sdd-panel-add-btn:hover { opacity:0.88; }
-
-                      /* ── Responsive Mobile Optimizations ── */
-                      @media (max-width: 576px) {
-                        .xls-workbook-tabs {
-                          padding: 4px 6px !important;
-                          gap: 4px !important;
-                        }
-                        .sdd-icon-label {
-                          height: 32px !important;
-                          padding: 0 8px !important;
-                        }
-                        .sdd-nav {
-                          width: 28px !important;
-                          height: 32px !important;
-                        }
-                        .sdd-trigger {
-                          height: 32px !important;
-                          padding: 0 7px !important;
-                          font-size: 11px !important;
-                          gap: 4px !important;
-                        }
-                        .sdd-pos {
-                          font-size: 9px !important;
-                          padding: 1px 4px !important;
-                        }
-                        .sdd-stats-badge {
-                          height: 32px !important;
-                          padding: 0 6px !important;
-                          font-size: 10px !important;
-                        }
-                        .sdd-new-sheet-btn {
-                          height: 32px !important;
-                          padding: 0 8px !important;
-                        }
-                        .sdd-panel {
-                          left: 0 !important;
-                          right: 0 !important;
-                          top: calc(100% + 5px) !important;
-                          width: 100% !important;
-                          max-width: 100% !important;
-                          border-radius: 13px !important;
-                          box-shadow: 0 12px 36px rgba(15,23,42,0.2), 0 2px 8px rgba(127,86,217,0.12) !important;
-                        }
-                      }
-                    `}</style>
-
-                    {/* ── Label pill ── */}
-                    <div className="sdd-icon-label" title="Sheets Navigator">
-                      <i className="bi bi-layers-fill" style={{ fontSize: '13px' }} />
-                      <span className="d-none d-sm-inline">Sheet</span>
-                    </div>
-
-                    {/* ── Prev arrow ── */}
-                    <button type="button" className="sdd-nav" onClick={goPrev} title="Previous sheet">
-                      <i className="bi bi-chevron-left" />
-                    </button>
-
-                    {/* ── Trigger button ── */}
-                    <button
-                      type="button"
-                      className={`sdd-trigger${sheetDropdownOpen ? ' open' : ''}`}
-                      onClick={() => { setSheetDropdownOpen(o => !o); setSheetSearchQuery(''); }}
-                      title={posLabel}
-                    >
-                      <i
-                        className={`bi ${activeSheetPage === 'ALL' ? 'bi-collection-fill' : 'bi-file-earmark-text-fill'}`}
-                        style={{ color: activeSheetPage === 'ALL' ? '#7f56d9' : (currentPg ? pageColor(currentPg.pageNumber).bg.match(/#[0-9a-f]{6}/i)?.[0] : '#7f56d9'), fontSize: '12px', flexShrink: 0 }}
-                      />
-                      <span className="sdd-label">{posLabel}</span>
-                      <span className="sdd-pos">{posCounter}</span>
-                      <i className={`bi bi-chevron-down sdd-chevron${sheetDropdownOpen ? ' open' : ''}`} />
-                      {/* Progress strip */}
-                      {activeSheetPage !== 'ALL' && (
-                        <div className="sdd-progress" style={{ width: `${progressPct}%` }} />
-                      )}
-                    </button>
-
-                    {/* ── Next arrow ── */}
-                    <button type="button" className="sdd-nav" onClick={goNext} title="Next sheet">
-                      <i className="bi bi-chevron-right" />
-                    </button>
-
-                    {/* ── Stats badge ── */}
-                    <span
-                      className="sdd-stats-badge"
-                      title={`${projectData?.areas?.length || 0} Areas in Project`}
-                    >
-                      <span>{projectData?.areas?.length || 0}</span>
-                      <span className="d-none d-sm-inline ms-1">Areas</span>
-                      {grandTotals?.totalQty > 0 && <span className="d-none d-lg-inline"> · {formatNumber(grandTotals.totalQty, 2)} Qty</span>}
-                    </span>
-
-                    {/* ── New Sheet button (outside panel) ── */}
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        className="sdd-new-sheet-btn"
-                        onClick={handleAddNewSheetPage}
-                        title="Add a new sheet page"
-                      >
-                        <i className="bi bi-plus-lg" style={{ fontSize: '12px' }} />
-                        <span className="d-none d-sm-inline">New Sheet</span>
-                      </button>
-                    )}
-
-                    {/* ── Responsive Dropdown Panel (direct child of xls-workbook-tabs) ── */}
-                    {sheetDropdownOpen && (
-                      <div className="sdd-panel" onClick={e => e.stopPropagation()}>
-
-                        {/* Header */}
-                        <div className="sdd-panel-header">
-                          <div className="sdd-panel-header-content">
-                            <div className="sdd-panel-title">Current Sheet</div>
-                            <div className="sdd-panel-current">{posLabel}</div>
-                            <div className="sdd-panel-meta">
-                              {activeSheetPage === 'ALL'
-                                ? `${pagesList.length} pages · ${projectData?.areas?.length || 0} areas`
-                                : currentPg
-                                  ? `${currentPg.areas.length} area${currentPg.areas.length !== 1 ? 's' : ''} · Sheet page ${currentPg.pageNumber} of ${pagesList.length}`
-                                  : ''
-                              }
-                            </div>
-                          </div>
-                          <div className="sdd-panel-pos-badge">{posCounter}</div>
-                        </div>
-
-                        {/* Search */}
-                        {pagesList.length > 4 && (
-                          <div className="sdd-search-wrap">
-                            <i className="bi bi-search sdd-search-icon" />
-                            <input
-                              autoFocus
-                              type="text"
-                              className="sdd-search"
-                              placeholder="Search sheets by name..."
-                              value={sheetSearchQuery}
-                              onChange={e => setSheetSearchQuery(e.target.value)}
-                              onKeyDown={e => {
-                                if (e.key === 'Escape') { setSheetDropdownOpen(false); setSheetSearchQuery(''); }
-                                if (e.key === 'ArrowDown') { e.preventDefault(); document.querySelector('.sdd-opt')?.focus(); }
-                              }}
-                            />
-                            {sheetSearchQuery && (
-                              <button className="sdd-search-clear" onClick={() => setSheetSearchQuery('')}>
-                                <i className="bi bi-x-lg" />
-                              </button>
-                            )}
-                          </div>
-                        )}
-
-                        {/* List */}
-                        <div className="sdd-list">
-                          {/* All Sheets */}
-                          {!sheetSearchQuery && (
-                            <>
-                              <button
-                                type="button"
-                                className={`sdd-opt${activeSheetPage === 'ALL' ? ' active' : ''}`}
-                                onClick={() => { setActiveSheetPage('ALL'); setSheetDropdownOpen(false); setSheetSearchQuery(''); }}
-                                onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); e.currentTarget.nextElementSibling?.nextElementSibling?.focus(); } }}
-                              >
-                                <span className="sdd-opt-badge" style={{ background: 'linear-gradient(135deg,#7f56d9,#6941c6)' }}>
-                                  <i className="bi bi-collection" />
-                                </span>
-                                <span className="sdd-opt-info">
-                                  <div className="sdd-opt-name">All Sheets</div>
-                                  <div className="sdd-opt-sub">View all {pagesList.length} pages together</div>
-                                </span>
-                                <span className="sdd-opt-count">{pagesList.length} pages</span>
-                                {activeSheetPage === 'ALL' && <i className="bi bi-check2 sdd-opt-check" />}
-                              </button>
-                              <div className="sdd-divider" />
-                            </>
-                          )}
-
-                          {/* Individual pages */}
-                          {filteredPages.length === 0 && (
-                            <div className="sdd-empty">
-                              <i className="bi bi-search d-block mb-1" style={{ fontSize: '18px' }} />
-                              No sheets match "{sheetSearchQuery}"
-                            </div>
-                          )}
-                          {filteredPages.map((pg) => {
-                            const col = pageColor(pg.pageNumber);
-                            return (
-                              <button
-                                key={pg.pageNumber}
-                                type="button"
-                                className={`sdd-opt${activeSheetPage === pg.pageNumber ? ' active' : ''}`}
-                                onClick={() => { setActiveSheetPage(pg.pageNumber); setSheetDropdownOpen(false); setSheetSearchQuery(''); }}
-                                onKeyDown={e => {
-                                  if (e.key === 'ArrowDown') { e.preventDefault(); e.currentTarget.nextElementSibling?.focus(); }
-                                  if (e.key === 'ArrowUp')   { e.preventDefault(); e.currentTarget.previousElementSibling?.focus(); }
-                                  if (e.key === 'Escape')    { setSheetDropdownOpen(false); }
-                                }}
-                              >
-                                <span className="sdd-opt-badge" style={{ background: col.bg }}>P{pg.pageNumber}</span>
-                                <span className="sdd-opt-info">
-                                  <div className="sdd-opt-name">{pg.category}</div>
-                                  <div className="sdd-opt-sub">Sheet {pg.pageNumber} · {pg.areas.length} area{pg.areas.length !== 1 ? 's' : ''}</div>
-                                </span>
-                                <span className="sdd-opt-count">{pg.areas.length}</span>
-                                {activeSheetPage === pg.pageNumber && <i className="bi bi-check2 sdd-opt-check" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* Footer */}
-                        <div className="sdd-panel-footer">
-                          <span className="sdd-panel-footer-tip">
-                            <i className="bi bi-layers me-1" />{pagesList.length} sheets · {projectData?.areas?.length || 0} areas
-                          </span>
-                          {!readOnly && (
-                            <button
-                              type="button"
-                              className="sdd-panel-add-btn"
-                              onClick={() => { handleAddNewSheetPage(); setSheetDropdownOpen(false); }}
-                            >
-                              <i className="bi bi-plus-lg" /> New Sheet
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Click-outside overlay */}
-                    {sheetDropdownOpen && (
-                      <div
-                        style={{ position: 'fixed', inset: 0, zIndex: 9998 }}
-                        onClick={() => { setSheetDropdownOpen(false); setSheetSearchQuery(''); }}
-                      />
-                    )}
-                  </div>
-                );
-              })()}
 
 
 

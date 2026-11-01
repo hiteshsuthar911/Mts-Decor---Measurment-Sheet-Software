@@ -358,4 +358,120 @@ export const UNIT_OPTIONS = [
   { value: 'RFT', label: 'RFT (Running Feet)', type: 'length', description: 'Qty × Length' },
   { value: 'RMT', label: 'RMT (Running Meter)', type: 'length', description: 'Qty × Length' },
   { value: 'NOS', label: 'NOS (Numbers)', type: 'count', description: 'Quantity' },
+  { value: 'L.S.', label: 'L.S. (Lump Sum)', type: 'count', description: 'Lump sum / Fixed' },
 ];
+
+/**
+ * Standard default unit mapping for civil and interior work categories
+ */
+export const CATEGORY_DEFAULT_UNITS = {
+  // Sills & Skirting -> RFT
+  'Spotted Marble Sill': 'RFT',
+  'Stone Sill': 'RFT',
+  'Single Shempered Edge Stone Sill': 'RFT',
+  'Double Shempered Edge Stone Sill': 'RFT',
+  'Skirting': 'RFT',
+  'Tiles Skirting': 'RFT',
+  'Shempered Edge Skirting': 'RFT',
+  'Italian Marble / Stone Shempered Edge Skirting': 'RFT',
+
+  // Edges & Chamfers -> RFT
+  'Kani Edge Tiles': 'RFT',
+  'Kani Edge Stone': 'RFT',
+  'Sharp Edge Tiles': 'RFT',
+  'Sharp Edge Stone': 'RFT',
+  'Shempered Edge': 'RFT',
+
+  // Platforms & Counters -> RFT
+  'Platform': 'RFT',
+  'Kitchen Platform Remove': 'RFT',
+  'Basin Counter': 'RFT',
+  'Basin Counter Remove': 'RFT',
+
+  // Staircase -> RFT
+  'Tread': 'RFT',
+  'Riser': 'RFT',
+  'Landing Tiles': 'SFT',
+
+  // Door Frames & Fittings -> NOS
+  'Main Door Frame Install': 'NOS',
+  'Bedroom Door Frame Install': 'NOS',
+  'Door Frame Removing': 'NOS',
+  'Kadappa Fitting': 'SFT',
+  'MS Angle Removing': 'NOS',
+
+  // Cutting, Openings & Holes -> NOS
+  'Nahani Trap': 'NOS',
+  'Electric Board Cutting': 'NOS',
+  'Wash Basin Gala Cut': 'NOS',
+  'Core Cut': 'NOS',
+  'Plumbing Point Hole': 'NOS',
+  'Niche Create': 'NOS',
+
+  // Border & Patta -> RFT
+  'Wall Tiles': 'RFT',
+  'Patta Tiles': 'RFT',
+  'Patta Tile with Koba (4mm space)': 'RFT',
+  'Patta Tile with (4mm space)': 'RFT',
+
+  // Custom / Other -> L.S.
+  'Other': 'L.S.'
+};
+
+/**
+ * Auto-detects the appropriate unit of measurement (RFT, NOS, SFT, L.S.)
+ * based on the work category name. User can still manually change the unit afterwards.
+ */
+export function detectUnitForCategory(categoryName) {
+  if (!categoryName) return 'SFT';
+  const clean = String(categoryName).trim();
+
+  // 1. Exact match in master table
+  if (CATEGORY_DEFAULT_UNITS[clean]) {
+    return CATEGORY_DEFAULT_UNITS[clean];
+  }
+
+  // 2. Case-insensitive dictionary match
+  const lower = clean.toLowerCase();
+  for (const [key, unit] of Object.entries(CATEGORY_DEFAULT_UNITS)) {
+    if (key.toLowerCase() === lower) return unit;
+  }
+
+  // 3. Smart Keyword Rules
+  if (
+    lower.includes('sill') ||
+    lower.includes('skirting') ||
+    lower.includes('edge') ||
+    lower.includes('patti') ||
+    lower.includes('patta') ||
+    lower.includes('tread') ||
+    lower.includes('riser') ||
+    lower.includes('platform') ||
+    lower.includes('counter') ||
+    lower.includes('rft') ||
+    lower.includes('running')
+  ) {
+    return 'RFT';
+  }
+
+  if (
+    lower.includes('frame') ||
+    lower.includes('trap') ||
+    lower.includes('hole') ||
+    lower.includes('cut') ||
+    lower.includes('point') ||
+    lower.includes('niche') ||
+    lower.includes('nos') ||
+    lower.includes('piece') ||
+    lower.includes('no.')
+  ) {
+    return 'NOS';
+  }
+
+  if (lower.includes('lump') || lower.includes('l.s.') || lower.includes('ls')) {
+    return 'L.S.';
+  }
+
+  // Default for all floor tiles, wall slabs, marble, koba, plaster, masonry: SFT
+  return 'SFT';
+}

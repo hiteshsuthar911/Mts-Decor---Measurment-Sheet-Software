@@ -1,3 +1,5 @@
+import { detectUnitForCategory } from './categories';
+
 export const createEmptyItem = (unit = 'SFT') => ({
   id: `item-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
   remark: '',
@@ -9,16 +11,20 @@ export const createEmptyItem = (unit = 'SFT') => ({
   isLess: false
 });
 
-export const createEmptyArea = () => ({
-  id: `area-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-  floor: '',
-  flat: '',
-  room: '',
-  parentCategory: 'Floor Tiles',
-  customParentCategory: '',
-  descriptionHeader: '',
-  items: [createEmptyItem('SFT')]
-});
+export const createEmptyArea = (category = 'Floor Tiles', explicitUnit = null) => {
+  const safeCategory = (typeof category === 'string' && category) ? category : 'Floor Tiles';
+  const unit = explicitUnit || detectUnitForCategory(safeCategory);
+  return {
+    id: `area-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+    floor: '',
+    flat: '',
+    room: '',
+    parentCategory: safeCategory,
+    customParentCategory: '',
+    descriptionHeader: '',
+    items: [createEmptyItem(unit)]
+  };
+};
 
 export const BLANK_PROJECT = {
   header: {
@@ -33,7 +39,7 @@ export const BLANK_PROJECT = {
   settings: {
     billingMode: false,
     currencySymbol: '₹',
-    taxPercent: '',
+    taxPercent: 0,
   },
   areas: [createEmptyArea()]
 };

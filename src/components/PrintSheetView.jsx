@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   calculateLineItemTotal,
   calculateLineItemAmount,
@@ -64,11 +64,45 @@ export default function PrintSheetView({
   isClientPortal = false,
   onOpenSignModal,
   onClose,
-  initialViewMode = 'full'
+  initialViewMode = 'full',
+  onUpdateTaxPercent
 }) {
   const header = projectData?.header || {};
   const areas = Array.isArray(projectData?.areas) ? projectData.areas : [];
-  const grandTotals = calculateProjectGrandTotals(areas, billingMode, projectData?.settings?.taxPercent || 0);
+  
+  // Custom GST / Tax Rate for Print — defaults to project setting or 0%
+  const projectSavedTax = projectData?.settings?.taxPercent !== undefined ? parseFloat(projectData.settings.taxPercent) : 0;
+  const [taxRate, setTaxRate] = useState(projectSavedTax);
+  const [taxOption, setTaxOption] = useState(() => {
+    if (projectSavedTax === 0) return '0';
+    if ([5, 12, 18, 28].includes(projectSavedTax)) return String(projectSavedTax);
+    return 'custom';
+  });
+  const [customTaxVal, setCustomTaxVal] = useState(projectSavedTax > 0 ? String(projectSavedTax) : '');
+
+  const handleTaxOptionChange = (newOpt) => {
+    setTaxOption(newOpt);
+    let newRate = 0;
+    if (newOpt === 'custom') {
+      newRate = parseFloat(customTaxVal) || 0;
+    } else {
+      newRate = parseFloat(newOpt) || 0;
+    }
+    setTaxRate(newRate);
+    if (onUpdateTaxPercent) onUpdateTaxPercent(newRate);
+  };
+
+  const handleCustomTaxChange = (valStr) => {
+    setCustomTaxVal(valStr);
+    const parsed = parseFloat(valStr) || 0;
+    setTaxRate(parsed);
+    if (onUpdateTaxPercent) onUpdateTaxPercent(parsed);
+  };
+
+  const grandTotals = useMemo(() => {
+    return calculateProjectGrandTotals(areas, billingMode, taxRate);
+  }, [areas, billingMode, taxRate]);
+
   const raBilling = projectData?.raBilling || projectData?.data?.raBilling || {};
 
   // View Mode: 'summary' | 'full' | 'category'
@@ -207,7 +241,7 @@ export default function PrintSheetView({
     const totalNetQty = grandTotals?.totalNetQty || 0;
     const totalNetAmount = grandTotals?.totalNetAmount || 0;
     const totalGrossAmount = grandTotals?.totalGrossAmount || totalNetAmount;
-    const taxPercent = parseFloat(projectData?.settings?.taxPercent) || 0;
+    const taxPercent = taxRate;
     const taxAmount = grandTotals?.taxAmount || 0;
     const grandTotalPayable = grandTotals?.grandTotalPayable || totalNetAmount;
 
@@ -396,9 +430,22 @@ export default function PrintSheetView({
 
               {/* Total Net Measurements Row */}
               <tr className="bg-light-subtle fw-bold" style={{ borderTop: '2px solid #000', fontSize: '11.5px' }}>
-                <td colSpan={3} className="text-end text-uppercase pe-2">TOTAL MEASURED WORKS (NET QUANTITY):</td>
-                <td className="text-center fw-bold">{summaryType === 'category' && categoryRollup.length === 1 ? categoryRollup[0].unit : ''}</td>
-                <td className="text-end font-monospace text-dark fw-bold">{formatNumber(totalNetQty)}</td>
+                <td colSpan={3} className="text-end text-uppercase pe-2">TOTAL MEASURED WORKS:</td>
+                <td className="text-center fw-bold">{grandTotals.isMultiUnit ? 'VARIOUS' : (categoryRollup[0]?.unit || '—')}</td>
+                <td className="text-end font-monospace text-dark fw-bold">
+                  {grandTotals.isMultiUnit ? (
+                    <div className="d-flex flex-column align-items-end" style={{ fontSize: '10px', lineHeight: 1.25 }}>
+                      {Object.entries(grandTotals.unitRollup || {}).map(([u, val]) => (
+                        <div key={u}>
+                          <span className="text-muted extra-small me-1">{u}:</span>
+                          <span className="fw-bold">{formatNumber(val.net)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    formatNumber(totalNetQty)
+                  )}
+                </td>
                 {billingMode && <td></td>}
                 {billingMode && (
                   <td className="text-end font-monospace text-dark fw-bold fs-6">
@@ -450,7 +497,7 @@ export default function PrintSheetView({
                       </td>
                     </tr>
                   )}
-                  {taxAmount > 0 && (
+                  {taxAmount > 0 && taxPercent > 0 && (
                     <tr className="extra-small">
                       <td colSpan={6} className="text-end pe-2">
                         Add: GST / Taxes ({taxPercent}%):
@@ -480,7 +527,7 @@ export default function PrintSheetView({
                   </tr>
                   <tr>
                     <td colSpan={7} className="px-2 py-1 bg-light-subtle extra-small text-dark">
-                      <strong>AMOUNT IN WORDS:</strong> {numberToIndianWords(currentNetPayable)} ONLY
+                      <strong>AMOUNT IN WORDS:</strong> {numberToIndianWords(currentNetPayable)}
                     </td>
                   </tr>
                 </>
@@ -508,119 +555,188 @@ export default function PrintSheetView({
   return (
     <div className="print-view-wrapper py-2 py-sm-3 py-md-4 px-1 px-sm-2 px-md-4">
 
-      {/* ACTION BAR */}
-      <div className="no-print mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white p-2 p-sm-3 rounded shadow-sm border">
-        <div className="d-flex align-items-center gap-2 flex-wrap">
+      {/* PRINT ACTION BAR — Modern Single-Row Command Bar */}
+      <div className="no-print mb-3 bg-white border rounded-3 shadow-sm" style={{ padding: '10px 14px' }}>
+        {/* Row 1: View mode + page count + approved badge + export actions */}
+        <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+
+          {/* Back to Editor */}
           {onClose && (
-            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={onClose}>
-              <i className="bi bi-arrow-left me-1"></i> Back to Editor
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1 fw-semibold flex-shrink-0"
+              onClick={onClose}
+              style={{ height: '32px', borderRadius: '6px', fontSize: '12px' }}
+            >
+              <i className="bi bi-arrow-left"></i>
+              <span className="d-none d-sm-inline">Back to Editor</span>
             </button>
           )}
 
-          {/* VIEW / PRINT MODE TABS */}
-          <div className="btn-group shadow-xs">
+          <div className="vr d-none d-sm-block" style={{ height: '24px', opacity: 0.25 }}></div>
+
+          {/* VIEW MODE: Summary / Full Book / Filter */}
+          <div className="d-flex align-items-center gap-1 bg-light border rounded-2 p-1" style={{ height: '34px' }}>
             <button
               type="button"
-              className={`btn btn-sm fw-bold ${viewMode === 'summary' ? 'btn-primary' : 'btn-outline-secondary'}`}
+              className={`btn btn-xs fw-bold px-2 ${viewMode === 'summary' ? 'btn-warning text-dark shadow-xs' : 'btn-outline-secondary border-0 text-muted'}`}
               onClick={() => setViewMode('summary')}
-              title="Print 1-page executive summary & abstract of all measurements"
+              title="1-page executive summary"
+              style={{ borderRadius: '5px', fontSize: '11px', height: '26px' }}
             >
-              <i className="bi bi-pie-chart-fill me-1 text-warning"></i> Summary Sheet (1 Page)
+              <i className="bi bi-pie-chart-fill me-1"></i>Summary
             </button>
             <button
               type="button"
-              className={`btn btn-sm fw-bold ${viewMode === 'full' ? 'btn-primary' : 'btn-outline-secondary'}`}
+              className={`btn btn-xs fw-bold px-2 ${viewMode === 'full' ? 'btn-primary shadow-xs' : 'btn-outline-secondary border-0 text-muted'}`}
               onClick={() => setViewMode('full')}
-              title="Print full detailed measurement book with all areas"
+              title="Full measurement book"
+              style={{ borderRadius: '5px', fontSize: '11px', height: '26px' }}
             >
-              <i className="bi bi-files me-1"></i> Full Book ({pages.length} Pages)
+              <i className="bi bi-files me-1"></i>Full Book
             </button>
             <button
               type="button"
-              className={`btn btn-sm fw-bold ${viewMode === 'category' ? 'btn-primary' : 'btn-outline-secondary'}`}
+              className={`btn btn-xs fw-bold px-2 ${viewMode === 'category' ? 'btn-primary shadow-xs' : 'btn-outline-secondary border-0 text-muted'}`}
               onClick={() => setViewMode('category')}
-              title="Filter and print only a specific work category"
+              title="Filter by category"
+              style={{ borderRadius: '5px', fontSize: '11px', height: '26px' }}
             >
-              <i className="bi bi-funnel-fill me-1"></i> Filter Category
+              <i className="bi bi-funnel-fill me-1"></i>Category
             </button>
           </div>
 
+          {/* Category dropdown when filter mode */}
           {viewMode === 'category' && (
             <select
-              className="form-select form-select-sm fw-bold border-primary shadow-xs"
-              style={{ width: 'auto', maxWidth: '240px' }}
+              className="form-select form-select-sm fw-bold border-primary"
+              style={{ width: 'auto', maxWidth: '200px', height: '32px', fontSize: '12px', borderRadius: '6px' }}
               value={selectedCategory}
               onChange={e => setSelectedCategory(e.target.value)}
             >
-              <option value="ALL">All Categories ({pages.length} Pages)</option>
+              <option value="ALL">All ({pages.length} Pages)</option>
               {Array.from(new Set(pages.map(p => p.category))).map(cat => (
                 <option key={cat} value={cat}>
-                  {cat} ({pages.filter(p => p.category === cat).length} {pages.filter(p => p.category === cat).length === 1 ? 'Page' : 'Pages'})
+                  {cat} ({pages.filter(p => p.category === cat).length}pg)
                 </option>
               ))}
             </select>
           )}
 
+          {/* Page count badge */}
           {viewMode === 'summary' ? (
-            <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1.5 fw-bold text-uppercase d-flex align-items-center gap-1">
-              <i className="bi bi-check2-circle"></i> Abstract (1 Page)
+            <span className="badge bg-success-subtle text-success border border-success-subtle fw-bold" style={{ fontSize: '11px' }}>
+              <i className="bi bi-check2-circle me-1"></i>Abstract · 1 Page
             </span>
           ) : (
-            <span className="badge bg-primary text-white text-uppercase">
-              <i className="bi bi-files me-1"></i>
-              {displayedPages.length} Sheet Page{displayedPages.length !== 1 ? 's' : ''}
+            <span className="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold" style={{ fontSize: '11px' }}>
+              <i className="bi bi-files me-1"></i>{displayedPages.length} Sheet{displayedPages.length !== 1 ? 's' : ''}
             </span>
           )}
 
           {isApproved && (
-            <span className="badge bg-success py-1 px-2 fw-bold d-inline-flex align-items-center gap-1">
-              <i className="bi bi-check-all"></i> Digitally Approved
+            <span className="badge bg-success fw-bold d-inline-flex align-items-center gap-1" style={{ fontSize: '11px' }}>
+              <i className="bi bi-check-all"></i>Approved
             </span>
           )}
+
+          {/* Spacer */}
+          <div className="ms-auto d-flex align-items-center gap-2 flex-wrap">
+            {/* Download PDF */}
+            <button
+              type="button"
+              className="btn btn-sm btn-danger fw-bold d-flex align-items-center gap-1 px-3 shadow-xs"
+              onClick={handleDirectDownloadPdf}
+              disabled={savingPdf}
+              style={{ height: '32px', borderRadius: '6px', fontSize: '12px' }}
+              title="Download PDF to device"
+            >
+              {savingPdf ? (
+                <><span className="spinner-border spinner-border-sm" role="status"></span><span>Saving...</span></>
+              ) : (
+                <><i className="bi bi-file-earmark-pdf-fill"></i><span>Download PDF</span></>
+              )}
+            </button>
+
+            {/* Save in App */}
+            {!isClientPortal && (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-danger fw-bold d-none d-md-inline-flex align-items-center gap-1 px-2"
+                onClick={handleSavePdfToDashboard}
+                disabled={savingPdf}
+                style={{ height: '32px', borderRadius: '6px', fontSize: '12px' }}
+                title="Save to dashboard"
+              >
+                <i className="bi bi-folder-check"></i><span>Save in App</span>
+              </button>
+            )}
+
+            {/* Client Sign */}
+            {isClientPortal && !isApproved && onOpenSignModal && (
+              <button
+                type="button"
+                className="btn btn-sm btn-success fw-bold d-flex align-items-center gap-1 px-3"
+                onClick={onOpenSignModal}
+                style={{ height: '32px', borderRadius: '6px', fontSize: '12px' }}
+              >
+                <i className="bi bi-pen-fill"></i><span>Sign &amp; Approve</span>
+              </button>
+            )}
+
+            {/* Print */}
+            <button
+              type="button"
+              className="btn btn-sm btn-primary fw-bold d-flex align-items-center gap-1 px-3 shadow-xs"
+              onClick={handlePrint}
+              style={{ height: '32px', borderRadius: '6px', fontSize: '12px' }}
+              title="Print or Save as PDF via browser"
+            >
+              <i className="bi bi-printer-fill"></i><span>Print / Save as PDF</span>
+            </button>
+          </div>
         </div>
 
-        {/* ORDERING & PAGINATION OPTIONS */}
-        <div className="d-flex align-items-center gap-2 flex-wrap">
+        {/* Row 2: Sub-controls — Row order, Abstract, Signatures */}
+        <div className="d-flex flex-wrap align-items-center gap-2 pt-2 border-top">
+          <span className="text-muted fw-semibold text-uppercase" style={{ fontSize: '10.5px', letterSpacing: '0.4px' }}>
+            {viewMode === 'summary' ? 'Summary View:' : 'Row Order:'}
+          </span>
+
           {viewMode === 'summary' ? (
-            /* Sub-toggle for Summary */
-            <div className="d-flex align-items-center gap-1 bg-light border p-1 rounded">
-              <span className="text-secondary extra-small fw-bold px-1 d-none d-md-inline text-uppercase">Roll-up:</span>
+            <div className="d-flex align-items-center gap-1 bg-light border rounded-2 p-1">
               <button
                 type="button"
-                className={`btn btn-xs fw-bold ${summaryType === 'category' ? 'btn-primary shadow-xs' : 'btn-outline-secondary border-0'}`}
+                className={`btn btn-xs fw-bold px-2 ${summaryType === 'category' ? 'btn-primary shadow-xs' : 'btn-outline-secondary border-0'}`}
                 onClick={() => setSummaryType('category')}
-                title="Roll-up by Work Category (Executive bill format)"
-              >
-                Category Roll-Up
-              </button>
+                style={{ borderRadius: '4px', fontSize: '11px', height: '24px' }}
+              >Category Roll-Up</button>
               <button
                 type="button"
-                className={`btn btn-xs fw-bold ${summaryType === 'sheets' ? 'btn-primary shadow-xs' : 'btn-outline-secondary border-0'}`}
+                className={`btn btn-xs fw-bold px-2 ${summaryType === 'sheets' ? 'btn-primary shadow-xs' : 'btn-outline-secondary border-0'}`}
                 onClick={() => setSummaryType('sheets')}
-                title="List individual sheet pages"
-              >
-                Sheet Pages
-              </button>
+                style={{ borderRadius: '4px', fontSize: '11px', height: '24px' }}
+              >Sheet Pages</button>
             </div>
           ) : (
-            /* Order Mode Toggle */
-            <div className="d-flex align-items-center gap-1 bg-light border p-1 rounded">
-              <span className="text-secondary extra-small fw-bold px-1 d-none d-md-inline text-uppercase">Row Order:</span>
+            <div className="d-flex align-items-center gap-1 bg-light border rounded-2 p-1">
               <button
                 type="button"
-                className={`btn btn-xs fw-bold ${orderMode === 'sequential' ? 'btn-primary shadow-xs' : 'btn-outline-secondary border-0'}`}
+                className={`btn btn-xs fw-bold px-2 ${orderMode === 'sequential' ? 'btn-primary shadow-xs' : 'btn-outline-secondary border-0'}`}
                 onClick={() => setOrderMode('sequential')}
-                title="Print items in exact order entered (1-14 Add -> 15-20 Less -> 21-26 Add)"
+                style={{ borderRadius: '4px', fontSize: '11px', height: '24px' }}
+                title="Items in order entered"
               >
-                <i className="bi bi-list-ol me-1"></i> Sequential
+                <i className="bi bi-list-ol me-1"></i>Sequential
               </button>
               <button
                 type="button"
-                className={`btn btn-xs fw-bold ${orderMode === 'grouped' ? 'btn-primary shadow-xs' : 'btn-outline-secondary border-0'}`}
+                className={`btn btn-xs fw-bold px-2 ${orderMode === 'grouped' ? 'btn-primary shadow-xs' : 'btn-outline-secondary border-0'}`}
                 onClick={() => setOrderMode('grouped')}
-                title="Group all additions at top and deductions at bottom"
+                style={{ borderRadius: '4px', fontSize: '11px', height: '24px' }}
+                title="Additions first, deductions below"
               >
-                <i className="bi bi-layers me-1"></i> Grouped
+                <i className="bi bi-layers me-1"></i>Grouped
               </button>
             </div>
           )}
@@ -628,70 +744,66 @@ export default function PrintSheetView({
           {viewMode === 'full' && (
             <button
               type="button"
-              className={`btn btn-xs fw-bold ${showAbstract ? 'btn-primary shadow-xs' : 'btn-outline-secondary border'}`}
+              className={`btn btn-xs fw-bold px-2 ${showAbstract ? 'btn-primary shadow-xs' : 'btn-outline-secondary'}`}
               onClick={() => setShowAbstract(v => !v)}
-              title="Toggle separate Abstract & Summary page at end"
+              style={{ borderRadius: '4px', fontSize: '11px', height: '24px' }}
+              title="Add summary abstract at end of full book"
             >
-              <i className="bi bi-file-earmark-text me-1"></i> Abstract at End {showAbstract ? 'ON' : 'OFF'}
+              <i className={`bi ${showAbstract ? 'bi-check-circle-fill' : 'bi-circle'} me-1`}></i>
+              Abstract at End {showAbstract ? 'ON' : 'OFF'}
             </button>
           )}
 
           {!isClientPortal && (
-            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowSigEditor(v => !v)}>
-              <i className="bi bi-pen me-1"></i> Signatures
-            </button>
-          )}
-
-          {/* Direct PDF Download */}
-          <button
-            type="button"
-            className="btn btn-danger btn-sm px-3 fw-bold shadow-sm text-uppercase d-flex align-items-center gap-1"
-            onClick={handleDirectDownloadPdf}
-            disabled={savingPdf}
-            title="Download clean official PDF document to your device"
-          >
-            {savingPdf ? (
-              <>
-                <span className="spinner-border spinner-border-sm" role="status"></span>
-                <span>{savePdfProgress || 'SAVING PDF...'}</span>
-              </>
-            ) : (
-              <>
-                <i className="bi bi-file-earmark-arrow-down-fill"></i>
-                <span>Download PDF</span>
-              </>
-            )}
-          </button>
-
-          {/* Save to contractor dashboard if logged in contractor */}
-          {!isClientPortal && (
             <button
               type="button"
-              className="btn btn-outline-danger btn-sm px-2 fw-bold text-uppercase d-none d-lg-inline-flex align-items-center gap-1"
-              onClick={handleSavePdfToDashboard}
-              disabled={savingPdf}
-              title="Save copy to local dashboard"
+              className={`btn btn-xs fw-bold px-2 ${showSigEditor ? 'btn-dark' : 'btn-outline-secondary'}`}
+              onClick={() => setShowSigEditor(v => !v)}
+              style={{ borderRadius: '4px', fontSize: '11px', height: '24px' }}
+              title="Customize signatory labels"
             >
-              <i className="bi bi-folder-check"></i>
-              <span>Save in App</span>
+              <i className="bi bi-pen me-1"></i>Signatures
             </button>
           )}
 
-          {/* Client Sign Button if in portal */}
-          {isClientPortal && !isApproved && onOpenSignModal && (
-            <button
-              type="button"
-              className="btn btn-success btn-sm px-3 fw-bold shadow-sm d-flex align-items-center gap-1"
-              onClick={onOpenSignModal}
-            >
-              <i className="bi bi-pen-fill"></i>
-              <span>Sign &amp; Approve Bill</span>
-            </button>
+          {/* GST / Tax Rate Selector for Print */}
+          {billingMode && (
+            <div className="d-flex align-items-center gap-1.5 bg-light border rounded px-2 py-0.5 ms-auto shadow-xs" title="Adjust or remove GST for print & bill">
+              <i className="bi bi-percent text-primary fw-bold" style={{ fontSize: '11px' }}></i>
+              <span className="text-muted fw-bold text-uppercase" style={{ fontSize: '10.5px', letterSpacing: '0.3px' }}>
+                GST:
+              </span>
+              <select
+                className="form-select form-select-sm fw-bold border-0 bg-transparent py-0 ps-1 pe-4"
+                style={{ fontSize: '11px', height: '24px', width: 'auto', cursor: 'pointer' }}
+                value={taxOption}
+                onChange={(e) => handleTaxOptionChange(e.target.value)}
+              >
+                <option value="0">0% (Nil / No GST)</option>
+                <option value="5">5% (Composite / Civil)</option>
+                <option value="12">12% (Standard Works)</option>
+                <option value="18">18% (Standard GST)</option>
+                <option value="28">28% (Luxury)</option>
+                <option value="custom">Custom %</option>
+              </select>
+              {taxOption === 'custom' && (
+                <div className="input-group input-group-sm ms-1" style={{ width: '70px', height: '24px' }}>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    className="form-control form-control-sm py-0 px-1 font-monospace text-end fw-bold"
+                    style={{ fontSize: '11px', height: '24px' }}
+                    value={customTaxVal}
+                    placeholder="0"
+                    onChange={(e) => handleCustomTaxChange(e.target.value)}
+                  />
+                  <span className="input-group-text py-0 px-1 extra-small fw-bold">%</span>
+                </div>
+              )}
+            </div>
           )}
-
-          <button type="button" className="btn btn-primary btn-sm px-3 fw-bold shadow-sm" onClick={handlePrint}>
-            <i className="bi bi-printer-fill me-1"></i> Print / Save as PDF
-          </button>
         </div>
       </div>
 

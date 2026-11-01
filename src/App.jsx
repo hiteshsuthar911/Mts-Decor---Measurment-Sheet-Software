@@ -15,7 +15,11 @@ import EnterpriseBlueprintPage from './pages/EnterpriseBlueprintPage';
 import { getSession, isLoggedIn, logout } from './utils/auth';
 import { api } from './utils/api';
 
-const isFileProtocol = typeof window !== 'undefined' && (window.location.protocol === 'file:' || window.isElectron);
+const isFileProtocol = typeof window !== 'undefined' && (
+  window.location.protocol === 'file:' || 
+  window.isElectron || 
+  Boolean(window.electronAPI)
+);
 const Router = isFileProtocol ? HashRouter : BrowserRouter;
 
 function ScrollToTop() {
@@ -88,7 +92,11 @@ export default function App() {
           const path = hashPath || window.location.pathname || '';
           const isPublic = path.startsWith('/sign') || path.startsWith('/engineer') || path.startsWith('/review') || path.startsWith('/site-review') || path.startsWith('/pdf') || path.startsWith('/view') || path.startsWith('/verify') || path.startsWith('/login') || path.startsWith('/download') || path.startsWith('/apps') || path.startsWith('/enterprise-blueprint') || path.startsWith('/b2b-plan') || path.startsWith('/pricing-calculator');
           if (!isPublic) {
-            window.location.replace('/login');
+            if (window.location.protocol === 'file:' || window.isElectron || window.electronAPI) {
+              window.location.hash = '#/login';
+            } else {
+              window.location.replace('/login');
+            }
           }
         }
       });

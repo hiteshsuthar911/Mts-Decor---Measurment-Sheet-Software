@@ -10,6 +10,8 @@ export default function LineItemRow({
   currencySymbol = '₹',
   isSelected = false,
   isJustPasted = false,
+  canPaste = false,
+  onPasteBelow,
   onToggleSelect,
   onChangeItem,
   onDuplicateItem,
@@ -24,7 +26,12 @@ export default function LineItemRow({
   const isCount = isCountUnit(item.unit);
 
   const handleFieldChange = (field, value) => {
-    onChangeItem(item.id, { ...item, [field]: value });
+    let sanitizedValue = value;
+    if (field === 'rate' && typeof value === 'string' && value.includes('.')) {
+      const [intP, decP] = value.split('.');
+      sanitizedValue = `${intP}.${decP.slice(0, 2)}`;
+    }
+    onChangeItem(item.id, { ...item, [field]: sanitizedValue });
   };
 
   const toggleLess = () => {
@@ -214,7 +221,7 @@ export default function LineItemRow({
               <span className="xls-currency-prefix">{currencySymbol}</span>
               <input
                 type="number"
-                step="any"
+                step="0.01"
                 min="0"
                 className="xls-input xls-input--right"
                 placeholder="0.00"
@@ -261,9 +268,19 @@ export default function LineItemRow({
               type="button"
               className="xls-action-btn"
               onClick={() => onCopyItem(item)}
-              title="Copy row (paste anywhere in-between)"
+              title="Copy row to clipboard"
             >
               <i className="bi bi-clipboard-plus" />
+            </button>
+          )}
+          {canPaste && onPasteBelow && (
+            <button
+              type="button"
+              className="xls-action-btn xls-action-btn--paste-below"
+              onClick={onPasteBelow}
+              title="Paste copied rows directly below this row"
+            >
+              <i className="bi bi-clipboard-check text-primary fw-bold" />
             </button>
           )}
           <button

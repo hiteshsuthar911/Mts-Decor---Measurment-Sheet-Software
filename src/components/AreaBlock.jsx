@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { WORK_CATEGORIES, CATEGORIZED_WORK_TYPES, COMMON_ROOM_AREAS, UNIT_OPTIONS, REMARK_OPTIONS, CATEGORIZED_REMARKS } from '../data/categories';
+import { WORK_CATEGORIES, CATEGORIZED_WORK_TYPES, COMMON_ROOM_AREAS, UNIT_OPTIONS, REMARK_OPTIONS, CATEGORIZED_REMARKS, detectUnitForCategory } from '../data/categories';
 import LineItemRow from './LineItemRow';
 import MobileLineItemCard from './MobileLineItemCard';
 import InBetweenPasteRow from './InBetweenPasteRow';
@@ -58,6 +58,23 @@ export default function AreaBlock({
     return list;
   }, [customCategories]);
 
+  const handleCategorySelect = (categoryName) => {
+    if (!categoryName) return;
+    const detectedUnit = detectUnitForCategory(categoryName);
+    
+    // Auto-detect unit and update items in this area
+    const updatedItems = (area.items || []).map(item => ({
+      ...item,
+      unit: detectedUnit
+    }));
+
+    onChangeArea(area.id, {
+      ...area,
+      parentCategory: categoryName,
+      items: updatedItems.length > 0 ? updatedItems : [createEmptyItem(detectedUnit)]
+    });
+  };
+
   const handleAddCustomCategory = (categoryName) => {
     if (!categoryName || !categoryName.trim()) return;
     const trimmed = categoryName.trim();
@@ -68,7 +85,7 @@ export default function AreaBlock({
         localStorage.setItem('mts_custom_work_categories', JSON.stringify(updated));
       } catch {}
     }
-    handleFieldChange('parentCategory', trimmed);
+    handleCategorySelect(trimmed);
   };
 
   const handlePromptAddCategory = () => {
@@ -176,7 +193,8 @@ export default function AreaBlock({
 
   // Line item handlers
   const handleAddItem = (isLess = false) => {
-    const defaultUnit = area.items?.length > 0 ? area.items[area.items.length - 1].unit : 'SFT';
+    const detectedUnit = detectUnitForCategory(area.parentCategory);
+    const defaultUnit = area.items?.length > 0 ? (area.items[area.items.length - 1].unit || detectedUnit) : detectedUnit;
     const newItem = createEmptyItem(defaultUnit);
     newItem.isLess = isLess;
     if (isLess) newItem.remark = 'Deduction / Opening';
@@ -468,10 +486,10 @@ export default function AreaBlock({
                 if (e.target.value === '__ADD_NEW__') {
                   handlePromptAddCategory();
                 } else {
-                  handleFieldChange('parentCategory', e.target.value);
+                  handleCategorySelect(e.target.value);
                 }
               }}
-              title="Select Work Category"
+              title="Select Work Category (unit auto-detects RFT, NOS, SFT)"
             >
               <option value="" disabled>Category...</option>
               {area.parentCategory && !allCategories.some(c => c.toLowerCase() === area.parentCategory.toLowerCase()) && (
@@ -830,6 +848,8 @@ export default function AreaBlock({
                       currencySymbol={currencySymbol}
                       isSelected={selectedItemIds.includes(item.id)}
                       isJustPasted={highlightedItemIds.includes(item.id)}
+                      canPaste={!readOnly && (clipboardItems?.length > 0)}
+                      onPasteBelow={() => handlePasteAt(itemIdx + 1)}
                       onToggleSelect={handleToggleSelectItem}
                       onChangeItem={handleChangeItem}
                       onDuplicateItem={handleDuplicateItem}

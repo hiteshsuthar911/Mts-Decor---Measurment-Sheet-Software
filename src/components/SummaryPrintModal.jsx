@@ -169,7 +169,20 @@ export default function SummaryPrintModal({
                     {/* Total Net Row */}
                     <tr className="table-light fw-bold border-top border-2 border-dark">
                       <td colSpan={3} className="text-end text-uppercase pe-3">Total Net Measurements:</td>
-                      <td className="text-end font-monospace text-primary fs-6">{formatNumber(totalNetQty)}</td>
+                      <td className="text-end font-monospace text-primary">
+                        {grandTotals?.isMultiUnit ? (
+                          <div className="d-flex flex-column align-items-end" style={{ fontSize: '10px', lineHeight: 1.25 }}>
+                            {Object.entries(grandTotals.unitRollup || {}).map(([u, val]) => (
+                              <div key={u}>
+                                <span className="text-muted extra-small me-1">{u}:</span>
+                                <span className="fw-bold">{formatNumber(val.net)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="fs-6">{formatNumber(totalNetQty)}</span>
+                        )}
+                      </td>
                       {billingMode && <td></td>}
                       {billingMode && (
                         <td className="text-end font-monospace text-dark fs-6">
