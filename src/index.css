@@ -4949,4 +4949,20 @@ input::placeholder {
   color: #94a3b8 !important;
 }
 
+/* ══════════════════════════════════════════════════════════════════════
+   HIGH-PERFORMANCE VIRTUAL VIEWPORT OPTIMIZATIONS (LARGE WORKBOOKS)
+   Enables the browser to defer painting and layout of off-screen elements
+   until scrolled into view, delivering instant 60 FPS scrolling and typing.
+══════════════════════════════════════════════════════════════════════ */
+.sheet-page-section-block {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 400px;
+}
+
+.ent-area-block {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 320px;
+}
+
+
 

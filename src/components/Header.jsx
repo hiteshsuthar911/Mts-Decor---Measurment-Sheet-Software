@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import ThemeToggle from './ThemeToggle';
 
-export default function Header({
+function Header({
   headerData = {},
   onChangeHeader,
   settings = {},
@@ -738,3 +738,5 @@ export default function Header({
     </header>
   );
 }
+
+export default React.memo(Header);

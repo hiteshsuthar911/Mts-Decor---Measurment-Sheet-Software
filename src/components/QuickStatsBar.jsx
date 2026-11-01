@@ -1,7 +1,7 @@
 import React from 'react';
 import { formatNumber, formatCurrency } from '../utils/calculations';
 
-export default function QuickStatsBar({ grandTotals: rawTotals, billingMode, currencySymbol = '₹' }) {
+function QuickStatsBar({ grandTotals: rawTotals, billingMode, currencySymbol = '₹' }) {
   const grandTotals = rawTotals || {
     unitRollup: {},
     totalLineItems: 0,
@@ -117,3 +117,5 @@ export default function QuickStatsBar({ grandTotals: rawTotals, billingMode, cur
     </div>
   );
 }
+
+export default React.memo(QuickStatsBar);

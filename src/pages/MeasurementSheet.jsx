@@ -1,5 +1,5 @@
 import { api, BASE_URL } from '../utils/api';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
 import Header from '../components/Header';
 import QuickStatsBar from '../components/QuickStatsBar';
@@ -260,20 +260,23 @@ export default function MeasurementSheet() {
   const [canRedo, setCanRedo] = useState(false);
   const lastSnapshotTimeRef = useRef(0);
 
-  // ── Synchronous local storage backup (zero-loss guarantee on every keystroke) ──
+  // ── Debounced local storage backup (prevents UI freeze on keystrokes) ──
   useEffect(() => {
     if (!projectId || !projectData || !projectData.areas) return;
-    try {
-      const payload = {
-        projectId,
-        savedAt: Date.now(),
-        itemCount: (projectData.areas || []).reduce((sum, a) => sum + (a.items?.length || 0), 0),
-        data: projectData
-      };
-      localStorage.setItem(`mts_local_backup_${projectId}`, JSON.stringify(payload));
-    } catch (e) {
-      console.warn('Local draft storage error', e);
-    }
+    const timer = setTimeout(() => {
+      try {
+        const payload = {
+          projectId,
+          savedAt: Date.now(),
+          itemCount: (projectData.areas || []).reduce((sum, a) => sum + (a.items?.length || 0), 0),
+          data: projectData
+        };
+        localStorage.setItem(`mts_local_backup_${projectId}`, JSON.stringify(payload));
+      } catch (e) {
+        console.warn('Local draft storage error', e);
+      }
+    }, 2000);
+    return () => clearTimeout(timer);
   }, [projectId, projectData]);
 
   // ── Background Polling for Site Engineer Queries (Live Inbox Sync) ──
@@ -308,7 +311,10 @@ export default function MeasurementSheet() {
 
   useEffect(() => {
     if (!projectId) return;
-    const timer = setInterval(fetchEngineerQueries, 3000);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchEngineerQueries();
+    }, 15000);
     return () => clearInterval(timer);
   }, [projectId]);
 
@@ -334,12 +340,16 @@ export default function MeasurementSheet() {
           });
           showToast(`NEW SITE QUERY FROM ${newQ.engineerName || 'SITE ENGINEER'}`);
         } else if (event.data?.type === 'CLOUD_SAVED' && event.data?.data) {
-          const incomingCount = (event.data.data.areas || []).reduce((sum, a) => sum + (a.items?.length || 0), 0);
-          const currentCount = (projectData?.areas || []).reduce((sum, a) => sum + (a.items?.length || 0), 0);
-          if (incomingCount >= currentCount && !isDirtyRef.current) {
-            setProjectData(event.data.data);
-            showToast('SYNCED UPDATES FROM ANOTHER TAB');
-          }
+          setProjectData(prev => {
+            if (!prev) return prev;
+            const incomingCount = (event.data.data.areas || []).reduce((sum, a) => sum + (a.items?.length || 0), 0);
+            const currentCount = (prev.areas || []).reduce((sum, a) => sum + (a.items?.length || 0), 0);
+            if (incomingCount >= currentCount && !isDirtyRef.current) {
+              latestDataRef.current = event.data.data;
+              return event.data.data;
+            }
+            return prev;
+          });
         } else if (event.data?.type === 'APPROVAL_REVOKED') {
           setProjectData(prev => prev ? ({ ...prev, clientApproval: null }) : prev);
           if (latestDataRef.current) latestDataRef.current.clientApproval = null;
@@ -351,14 +361,14 @@ export default function MeasurementSheet() {
     return () => {
       if (channel) channel.close();
     };
-  }, [projectId, projectData]);
+  }, [projectId]);
 
-  // Auto-save every 1 second if changes were detected
+  // Auto-save every 2.5 seconds if changes were detected
   useEffect(() => {
     if (readOnly || !projectId) return;
 
     const interval = setInterval(async () => {
-      if (isDirtyRef.current && latestDataRef.current) {
+      if (isDirtyRef.current && latestDataRef.current && !isSaving) {
         isDirtyRef.current = false;
         setIsSaving(true);
         try {
@@ -372,13 +382,13 @@ export default function MeasurementSheet() {
             ch.close();
           } catch {}
         } catch {
-          // If save failed, re-mark dirty to retry on next 1-second tick
+          // If save failed, re-mark dirty to retry on next tick
           isDirtyRef.current = true;
         } finally {
           setIsSaving(false);
         }
       }
-    }, 1000);
+    }, 2500);
 
     // Save on beforeunload synchronously to localStorage + keepalive fetch
     const handleBeforeUnload = () => {
@@ -434,11 +444,13 @@ export default function MeasurementSheet() {
     }
   };
 
-  const grandTotals = calculateProjectGrandTotals(
-    projectData?.areas || [],
-    projectData?.settings?.billingMode,
-    projectData?.settings?.taxPercent
-  );
+  const grandTotals = useMemo(() => {
+    return calculateProjectGrandTotals(
+      projectData?.areas || [],
+      projectData?.settings?.billingMode,
+      projectData?.settings?.taxPercent
+    );
+  }, [projectData?.areas, projectData?.settings?.billingMode, projectData?.settings?.taxPercent]);
 
   const setAndSave = (updater, options = {}) => {
     setProjectData(prev => {
@@ -447,11 +459,11 @@ export default function MeasurementSheet() {
       // Push snapshot to undo stack if not skipped
       if (!options.skipUndo && prev) {
         const now = Date.now();
-        // If immediate action or > 500ms since last typing snapshot, record a new step
-        if (options.immediate || now - lastSnapshotTimeRef.current > 500) {
+        // Record undo snapshot for discrete actions or once every 1500ms of typing
+        if (options.immediate || now - lastSnapshotTimeRef.current > 1500) {
           try {
             undoStackRef.current.push(JSON.parse(JSON.stringify(prev)));
-            if (undoStackRef.current.length > 40) undoStackRef.current.shift();
+            if (undoStackRef.current.length > 20) undoStackRef.current.shift();
             redoStackRef.current = []; // Clear redo stack on new action
             setCanUndo(true);
             setCanRedo(false);
@@ -532,7 +544,7 @@ export default function MeasurementSheet() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [readOnly, projectData]);
+  }, [readOnly]);
 
   const handleUpdateHeader = (newHeader) =>
     setAndSave(prev => ({ ...prev, header: newHeader }));
@@ -601,52 +613,75 @@ export default function MeasurementSheet() {
     showToast(`AREA ADDED TO SHEET PAGE #${page.pageNumber}`);
   };
 
-  const handleUpdateArea = (areaId, updatedArea) =>
-    setAndSave(prev => ({ ...prev, areas: prev.areas.map(a => a.id === areaId ? updatedArea : a) }));
+  const handleUpdateArea = useCallback((areaId, updatedArea) => {
+    setAndSave(prev => ({
+      ...prev,
+      areas: (prev.areas || []).map(a => a.id === areaId ? updatedArea : a)
+    }));
+  }, []);
 
-  const handleDeleteArea = (areaId) => {
-    if (projectData.areas.length <= 1) { alert('AT LEAST ONE AREA BLOCK IS REQUIRED.'); return; }
-    if (!confirm('DELETE THIS AREA AND ALL ITS MEASUREMENTS?')) return;
-    setAndSave(prev => ({ ...prev, areas: prev.areas.filter(a => a.id !== areaId) }));
+  const handleDeleteArea = useCallback((areaId) => {
+    setProjectData(current => {
+      if ((current?.areas || []).length <= 1) {
+        alert('AT LEAST ONE AREA BLOCK IS REQUIRED.');
+        return current;
+      }
+      if (!confirm('DELETE THIS AREA AND ALL ITS MEASUREMENTS?')) return current;
+      const nextAreas = (current.areas || []).filter(a => a.id !== areaId);
+      const next = { ...current, areas: nextAreas };
+      latestDataRef.current = next;
+      isDirtyRef.current = true;
+      return next;
+    });
     showToast('AREA DELETED');
-  };
+  }, []);
 
-  const handleDuplicateArea = (areaId) => {
-    const idx = projectData.areas.findIndex(a => a.id === areaId);
-    if (idx === -1) return;
-    const orig = projectData.areas[idx];
-    const clone = {
-      ...JSON.parse(JSON.stringify(orig)),
-      id: `area-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-      room: `${orig.room || 'AREA'} (COPY)`,
-      items: orig.items.map(item => ({ ...item, id: `item-${Date.now()}-${Math.random().toString(36).substr(2, 5)}` }))
-    };
-    const newAreas = [...projectData.areas];
-    newAreas.splice(idx + 1, 0, clone);
-    setAndSave(prev => ({ ...prev, areas: newAreas }));
+  const handleDuplicateArea = useCallback((areaId) => {
+    setProjectData(current => {
+      const idx = (current?.areas || []).findIndex(a => a.id === areaId);
+      if (idx === -1) return current;
+      const orig = current.areas[idx];
+      const clone = {
+        ...JSON.parse(JSON.stringify(orig)),
+        id: `area-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+        room: `${orig.room || 'AREA'} (COPY)`,
+        items: orig.items.map(item => ({ ...item, id: `item-${Date.now()}-${Math.random().toString(36).substr(2, 5)}` }))
+      };
+      const newAreas = [...current.areas];
+      newAreas.splice(idx + 1, 0, clone);
+      const next = { ...current, areas: newAreas };
+      latestDataRef.current = next;
+      isDirtyRef.current = true;
+      return next;
+    });
     showToast('AREA DUPLICATED');
-  };
+  }, []);
 
-  const handleMoveArea = (areaId, direction) => {
-    const idx = projectData.areas.findIndex(a => a.id === areaId);
-    if (idx === -1) return;
-    const targetIdx = idx + direction;
-    if (targetIdx < 0 || targetIdx >= projectData.areas.length) return;
-    const newAreas = [...projectData.areas];
-    [newAreas[idx], newAreas[targetIdx]] = [newAreas[targetIdx], newAreas[idx]];
-    setAndSave(prev => ({ ...prev, areas: newAreas }));
-  };
+  const handleMoveArea = useCallback((areaId, direction) => {
+    setProjectData(current => {
+      const idx = (current?.areas || []).findIndex(a => a.id === areaId);
+      if (idx === -1) return current;
+      const targetIdx = idx + direction;
+      if (targetIdx < 0 || targetIdx >= current.areas.length) return current;
+      const newAreas = [...current.areas];
+      [newAreas[idx], newAreas[targetIdx]] = [newAreas[targetIdx], newAreas[idx]];
+      const next = { ...current, areas: newAreas };
+      latestDataRef.current = next;
+      isDirtyRef.current = true;
+      return next;
+    });
+  }, []);
 
-  const handleCopyItems = (items, sourceLabel = '') => {
+  const handleCopyItems = useCallback((items, sourceLabel = '') => {
     if (!items || !items.length) return;
     setClipboardItems(items);
     showToast(`📋 COPIED ${items.length} ITEM${items.length > 1 ? 'S' : ''}${sourceLabel ? ` (${sourceLabel.toUpperCase()})` : ''}! HOVER BETWEEN ROWS TO PASTE.`);
-  };
+  }, []);
 
-  const handleClearClipboard = () => {
+  const handleClearClipboard = useCallback(() => {
     setClipboardItems([]);
     showToast('CLIPBOARD CLEARED');
-  };
+  }, []);
 
   const handleDeleteWholePage = (pageNumber) => {
     const pagesList = groupAreasIntoPages(projectData?.areas || []);

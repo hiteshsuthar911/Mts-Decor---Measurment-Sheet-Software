@@ -2,7 +2,7 @@ import React from 'react';
 import { UNIT_OPTIONS, REMARK_OPTIONS, CATEGORIZED_REMARKS } from '../data/categories';
 import { calculateLineItemTotal, calculateLineItemAmount, formatNumber, formatCurrency, isLengthUnit, isCountUnit } from '../utils/calculations';
 
-export default function LineItemRow({
+function LineItemRow({
   item,
   index,
   totalItems,
@@ -304,3 +304,18 @@ export default function LineItemRow({
     </tr>
   );
 }
+
+function areLineItemPropsEqual(prev, next) {
+  return (
+    prev.item === next.item &&
+    prev.index === next.index &&
+    prev.totalItems === next.totalItems &&
+    prev.billingMode === next.billingMode &&
+    prev.currencySymbol === next.currencySymbol &&
+    prev.isSelected === next.isSelected &&
+    prev.isJustPasted === next.isJustPasted &&
+    prev.canPaste === next.canPaste
+  );
+}
+
+export default React.memo(LineItemRow, areLineItemPropsEqual);

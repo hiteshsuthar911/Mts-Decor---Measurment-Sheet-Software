@@ -7,7 +7,32 @@ import { calculateAreaTotals, formatNumber, formatCurrency } from '../utils/calc
 import { createEmptyItem } from '../data/sampleData';
 import MultiFloorReplicateModal, { parseFloorNumber, formatFloorName } from './MultiFloorReplicateModal';
 
-export default function AreaBlock({
+// Module-level caches to avoid hundreds of synchronous localStorage reads on mount/re-renders
+let cachedCustomCategories = null;
+function getCachedCustomCategories() {
+  if (cachedCustomCategories !== null) return cachedCustomCategories;
+  try {
+    const saved = localStorage.getItem('mts_custom_work_categories');
+    cachedCustomCategories = saved ? JSON.parse(saved) : [];
+  } catch {
+    cachedCustomCategories = [];
+  }
+  return cachedCustomCategories;
+}
+
+let cachedCustomRooms = null;
+function getCachedCustomRooms() {
+  if (cachedCustomRooms !== null) return cachedCustomRooms;
+  try {
+    const saved = localStorage.getItem('mts_custom_rooms');
+    cachedCustomRooms = saved ? JSON.parse(saved) : [];
+  } catch {
+    cachedCustomRooms = [];
+  }
+  return cachedCustomRooms;
+}
+
+function AreaBlock({
   area = {},
   index = 0,
   totalAreas = 1,
@@ -41,14 +66,7 @@ export default function AreaBlock({
       localStorage.setItem('mts_mobile_layout_mode', mode);
     } catch {}
   };
-  const [customCategories, setCustomCategories] = useState(() => {
-    try {
-      const saved = localStorage.getItem('mts_custom_work_categories');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [customCategories, setCustomCategories] = useState(getCachedCustomCategories);
 
   const allCategories = useMemo(() => {
     const list = [...WORK_CATEGORIES];
@@ -80,6 +98,7 @@ export default function AreaBlock({
     const trimmed = categoryName.trim();
     if (!allCategories.includes(trimmed)) {
       const updated = [...customCategories, trimmed];
+      cachedCustomCategories = updated;
       setCustomCategories(updated);
       try {
         localStorage.setItem('mts_custom_work_categories', JSON.stringify(updated));
@@ -93,14 +112,7 @@ export default function AreaBlock({
     if (entered) handleAddCustomCategory(entered);
   };
 
-  const [customRooms, setCustomRooms] = useState(() => {
-    try {
-      const saved = localStorage.getItem('mts_custom_rooms');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [customRooms, setCustomRooms] = useState(getCachedCustomRooms);
 
   const allRooms = useMemo(() => {
     const list = [...COMMON_ROOM_AREAS];
@@ -336,8 +348,10 @@ export default function AreaBlock({
     }, 2000);
   };
 
-  // Keyboard shortcut: Ctrl+C / Cmd+C copies selected items to clipboard
+  // Keyboard shortcut: Ctrl+C / Cmd+C copies selected items to clipboard (only active when items are selected)
   useEffect(() => {
+    if (!selectedItemIds || selectedItemIds.length === 0) return;
+
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
         const activeTag = document.activeElement?.tagName;
@@ -345,10 +359,8 @@ export default function AreaBlock({
           const selection = window.getSelection()?.toString();
           if (selection) return;
         }
-        if (selectedItemIds.length > 0) {
-          e.preventDefault();
-          handleBulkCopy();
-        }
+        e.preventDefault();
+        handleBulkCopy();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -1004,3 +1016,18 @@ export default function AreaBlock({
     </div>
   );
 }
+
+function areAreaBlockPropsEqual(prev, next) {
+  return (
+    prev.area === next.area &&
+    prev.index === next.index &&
+    prev.totalAreas === next.totalAreas &&
+    prev.sheetPageNumber === next.sheetPageNumber &&
+    prev.billingMode === next.billingMode &&
+    prev.currencySymbol === next.currencySymbol &&
+    prev.readOnly === next.readOnly &&
+    prev.clipboardItems?.length === next.clipboardItems?.length
+  );
+}
+
+export default React.memo(AreaBlock, areAreaBlockPropsEqual);
