@@ -111,6 +111,8 @@ app.get('/api/health', (req, res) => res.json({
 
 // ── Serve React Frontend in Production ────────────────────
 const distPath = path.join(__dirname, '../dist');
+const websitePath = path.join(__dirname, '../website');
+app.use('/branding', express.static(websitePath));
 app.use(express.static(distPath));
 // Fallback for nested asset requests
 app.use('/sheet/assets', express.static(path.join(distPath, 'assets')));
