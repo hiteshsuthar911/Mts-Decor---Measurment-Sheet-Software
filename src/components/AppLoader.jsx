@@ -3,15 +3,20 @@ import './AppLoader.css';
 
 export default function AppLoader({ text = 'LOADING...', subtext = '' }) {
   const loaderSrc = (typeof window !== 'undefined' && window.location.protocol === 'file:')
-    ? './loader.gif'
-    : '/loader.gif';
+    ? './loader.webm'
+    : '/loader.webm';
 
   return (
     <div className="mts-loader-fullscreen" role="status" aria-live="polite">
-      <img
+      <video
+        className="mts-loader-video"
         src={loaderSrc}
-        alt={text || 'Loading'}
-        className="mts-loader-gif"
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
+        aria-hidden="true"
       />
 
       {text && (

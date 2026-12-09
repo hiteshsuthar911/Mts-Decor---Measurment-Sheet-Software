@@ -8,7 +8,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 20px;
   text-align: center;
   background-color: #ffffff;
 }
@@ -18,18 +18,15 @@
   background-color: #161c27;
 }
 
-.mts-loader-gif {
-  width: clamp(220px, 32vw, 340px);
-  height: clamp(220px, 32vw, 340px);
-  max-width: 72vw;
-  max-height: 55dvh;
+.mts-loader-video {
+  width: auto;
+  height: auto;
+  max-width: 92vw;
+  max-height: 76dvh;
   object-fit: contain;
   display: block;
-}
-
-[data-theme="dark"] .mts-loader-gif,
-[data-bs-theme="dark"] .mts-loader-gif {
-  filter: drop-shadow(0 0 22px rgba(255, 255, 255, 0.14));
+  background: transparent;
+  pointer-events: none;
 }
 
 .mts-loader-title {
