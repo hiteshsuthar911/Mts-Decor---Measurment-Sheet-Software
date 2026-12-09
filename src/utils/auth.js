@@ -23,6 +23,9 @@ export async function loginVerify2FA(challengeId, code) {
     loginTime: new Date().toISOString(),
   };
   localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+  if (result.user?.company) {
+    try { localStorage.setItem('MS_PRO_COMPANY_PROFILE_V1', JSON.stringify(result.user.company)); } catch {}
+  }
   return session;
 }
 
@@ -41,6 +44,9 @@ export async function login(username, password) {
     loginTime: new Date().toISOString(),
   };
   localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+  if (result.user?.company) {
+    try { localStorage.setItem('MS_PRO_COMPANY_PROFILE_V1', JSON.stringify(result.user.company)); } catch {}
+  }
   return session;
 }
 
@@ -56,6 +62,7 @@ export async function verifyPassword(password) {
 
 export function logout() {
   localStorage.removeItem(AUTH_KEY);
+  localStorage.removeItem('MS_PRO_COMPANY_PROFILE_V1');
 }
 
 export function getSession() {

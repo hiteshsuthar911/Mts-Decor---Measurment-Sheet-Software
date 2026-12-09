@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const User = require('../models/User');
 const Company = require('../models/Company');
 const logger = require('../utils/logger');
+const { serializeCompanyProfile } = require('../utils/companySerializer');
 
 // In-memory 2FA pending challenges (expires after 5 minutes)
 const pending2FA = new Map();
@@ -166,17 +167,7 @@ router.post('/verify-2fa', async (req, res, next) => {
         role: challenge.role,
         companyId: company ? company._id : null,
         companySlug: company ? company.slug : 'mts-decor',
-        company: company ? {
-          id: company._id,
-          name: company.name,
-          slug: company.slug,
-          logo: company.logo,
-          tagline: company.tagline,
-          address: company.address,
-          phone: company.phone,
-          email: company.email,
-          gstin: company.gstin,
-        } : null,
+        company: serializeCompanyProfile(company),
       }
     });
   } catch (err) {
@@ -276,17 +267,7 @@ router.post('/login', async (req, res, next) => {
         role: user.role,
         companyId: company ? company._id : null,
         companySlug: company ? company.slug : 'mts-decor',
-        company: company ? {
-          id: company._id,
-          name: company.name,
-          slug: company.slug,
-          logo: company.logo,
-          tagline: company.tagline,
-          address: company.address,
-          phone: company.phone,
-          email: company.email,
-          gstin: company.gstin,
-        } : null,
+        company: serializeCompanyProfile(company),
       }
     });
   } catch (err) {
@@ -320,6 +301,9 @@ router.get('/verify-token', require('../middleware/authMiddleware'), async (req,
     if (!user) {
       return res.status(401).json({ message: 'USER ACCOUNT NOT FOUND OR DEACTIVATED' });
     }
+    const company = user.companyId
+      ? await Company.findById(user.companyId)
+      : await Company.findOne({ slug: user.companySlug || 'mts-decor' });
     res.json({
       valid: true,
       user: {
@@ -328,7 +312,8 @@ router.get('/verify-token', require('../middleware/authMiddleware'), async (req,
         name: user.name,
         role: user.role,
         companyId: user.companyId,
-        companySlug: user.companySlug || 'mts-decor'
+        companySlug: user.companySlug || 'mts-decor',
+        company: serializeCompanyProfile(company),
       }
     });
   } catch (err) {

@@ -1,40 +1,14 @@
-# MTS Decor — Premium Branding Website
+# MTS Decor — Public Branding Site (Astro)
 
-This folder contains the standalone, high-performance minimal branding website for **MTS Decor (MS PRO)**.
+Static Astro website served at `/branding` (`https://mtsdecor.software/branding`).
 
-## Directory Structure
-```
-website/
-├── index.html       # Clean semantic HTML5 landing page
-├── styles.css       # Luxury minimal design system with dark palette & gold accents
-├── script.js        # Interactive real-time civil calculator & license key clipboard
-├── assets/
-│   └── logo.png     # Official MTS Decor logo
-└── README.md        # Documentation
-```
+## Structure
+- `astro.config.mjs` — Configured with `base: '/branding'` and `output: 'static'`
+- `src/layouts/Layout.astro` — Base HTML shell, typography, and metadata
+- `src/components/` — Modular Astro sections (`Navbar`, `Hero`, `Features`, `BentoShowcase`, `CalculatorDemo`, `DesktopSection`, `Footer`)
+- `src/styles/branding.css` — Obsidian & gold theme styles
+- `public/assets/logo.png` — Brand logo
 
-## Features Included
-1. **Minimal Luxury Aesthetic**: Obsidian slate background (`#06080D`), brushed brass/amber glow (`#F59E0B`), crisp typography, and frosted glass navigation.
-2. **Interactive Measurement & RA Bill Demo**:
-   - Live calculations for **SFT** (Area), **RFT** (Length), and **NOS** (Counts).
-   - Real-time GST calculation (`0%` to `28%`).
-   - Dynamic **Amount in Words** formatted to standard Indian commercial format.
-3. **Showcase of Turnkey Features**:
-   - Zero-Loss Civil Deductions (Doors, Windows, Cutouts).
-   - Unit-Wise Non-Mixed Rollups (SFT / RFT / NOS).
-   - Integrated Mumbai Civil Labour Rate Master (30+ items).
-   - QR Code Site Verification.
-   - WhatsApp & PDF 1-click dispatch.
-4. **Desktop Software & Web Portal Links**:
-   - Direct download link to `MTS_Decor_Windows_Setup_v1.0.0.zip`.
-   - Web App login portal link.
-   - Founder Lifetime License Key copy utility.
-
-## How to View Locally
-- Simply double click `index.html` in your file explorer, or
-- Serve via any local HTTP server:
-  ```bash
-  cd website
-  npx serve .
-  ```
-- Or deploy directly to **Vercel, Netlify, or GitHub Pages** with 0 configuration.
+## Commands
+- `npm run dev` — Run Astro dev server locally (`http://localhost:4321/branding`)
+- `npm run build` — Build static output to `website/dist/`

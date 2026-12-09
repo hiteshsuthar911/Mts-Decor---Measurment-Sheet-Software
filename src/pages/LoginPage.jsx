@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ShieldCheck, Key } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { login } from '../utils/auth';
-import { isLicenseActivated, getActiveLicense } from '../utils/license';
-import LicenseGateModal from '../components/LicenseGateModal';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -20,16 +18,10 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showLostInfo, setShowLostInfo] = useState(false);
-  const [showLicenseModal, setShowLicenseModal] = useState(!isLicenseActivated());
-  const [currentLicense, setCurrentLicense] = useState(getActiveLicense());
 
   // Direct login — no 2-step verification code
   const handleSubmit = async (e) => {
     e?.preventDefault();
-    if (!isLicenseActivated()) {
-      setShowLicenseModal(true);
-      return;
-    }
     if (!emailOrUser.trim() || !password) {
       setError('Please fill in both Email / Username and Password.');
       return;
@@ -189,51 +181,8 @@ export default function LoginPage() {
               </div>
             </div>
           )}
-          {/* License Status Badge */}
-          <div className="mt-4 pt-3 border-top text-center" style={{ fontSize: '11.5px' }}>
-            {currentLicense ? (
-              <div className="d-flex align-items-center justify-content-between p-2 rounded-2 bg-light border text-muted">
-                <div className="d-flex align-items-center gap-1.5 text-start">
-                  <ShieldCheck size={16} className="text-success flex-shrink-0" />
-                  <div>
-                    <span className="fw-bold text-dark text-uppercase">{currentLicense.tier || 'PRO'} LICENSE</span>
-                    <span className="mx-1">&bull;</span>
-                    <span className="font-monospace text-secondary">{currentLicense.key}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-link p-0 extra-small fw-bold text-primary text-decoration-none"
-                  onClick={() => setShowLicenseModal(true)}
-                  title="Inspect or change device license key"
-                >
-                  Manage
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-outline-warning btn-sm w-100 fw-bold extra-small text-uppercase d-flex align-items-center justify-content-center gap-1.5"
-                onClick={() => setShowLicenseModal(true)}
-              >
-                <Key size={14} />
-                <span>Enter License Key to Activate Device</span>
-              </button>
-            )}
-          </div>
         </form>
       </div>
-
-      {/* License Activation Gate Modal */}
-      <LicenseGateModal
-        isOpen={showLicenseModal}
-        allowClose={isLicenseActivated()}
-        onClose={() => setShowLicenseModal(false)}
-        onActivated={(lic) => {
-          setCurrentLicense(lic);
-          setShowLicenseModal(false);
-        }}
-      />
     </div>
   );
 }

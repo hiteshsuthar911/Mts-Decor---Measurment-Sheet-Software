@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { formatNumber, formatCurrency } from '../utils/calculations';
 import { numberToIndianWords } from '../utils/numberToWords';
 import { shareViaWhatsApp } from '../utils/whatsappShare';
+import { getMtsCompanyProfile, fetchMtsCompanyProfile } from '../utils/companyProfile';
 
 export default function GstInvoiceModal({
   show,
@@ -10,9 +11,8 @@ export default function GstInvoiceModal({
   grandTotals,
   currencySymbol = '₹'
 }) {
-  if (!show || !projectData) return null;
-
-  const header = projectData.header || {};
+  const company = getMtsCompanyProfile();
+  const header = projectData?.header || {};
   const totalNetAmount = grandTotals?.totalNetAmount || 0;
 
   // Invoice editable state
@@ -23,24 +23,48 @@ export default function GstInvoiceModal({
   // Tax state (defaults to 0% as requested)
   const [isInterState, setIsInterState] = useState(false);
   const [gstRate, setGstRate] = useState(parseFloat(projectData?.settings?.taxPercent) || 0);
-  const [sacCode, setSacCode] = useState('9954'); // SAC for Construction and Interior Decorating Services
+  const [sacCode, setSacCode] = useState(company.sacCode || '9954');
 
-  // Contractor & Client details
-  const [contractorName, setContractorName] = useState(header.contractorName || 'MTS DECOR');
-  const [contractorGstin, setContractorGstin] = useState(header.contractorGstin || '27AADCM1234F1Z5');
-  const [contractorAddress, setContractorAddress] = useState(header.contractorAddress || 'Shop No. 4, Royal Complex, S.V. Road, Mumbai - 400058');
-  const [contractorPhone, setContractorPhone] = useState(header.contractorPhone || '+91 98200 12345');
+  // Contractor & Client details bound to real MTS Decor MongoDB Profile
+  const [contractorName, setContractorName] = useState(header.contractorName || company.name || 'MTS DECOR');
+  const [contractorTagline, setContractorTagline] = useState(company.tagline || 'Civil & Interior Turnkey Contracting Specialist');
+  const [contractorGstin, setContractorGstin] = useState(header.contractorGstin || company.gstin || '');
+  const [contractorAddress, setContractorAddress] = useState(header.contractorAddress || company.address || '');
+  const [contractorPhone, setContractorPhone] = useState(header.contractorPhone || company.phone || '');
+  const [signatureDataUrl, setSignatureDataUrl] = useState(company.signatureDataUrl || '');
 
   const [clientName, setClientName] = useState(header.clientName || 'Client Name');
-  const [clientGstin, setClientGstin] = useState(header.clientGstin || '27AABCT9876E1Z2');
-  const [siteAddress, setSiteAddress] = useState(header.location || header.siteAddress || 'Project Site, Mumbai');
+  const [clientGstin, setClientGstin] = useState(header.clientGstin || '');
+  const [siteAddress, setSiteAddress] = useState(header.location || header.siteAddress || 'Project Site');
   const [placeOfSupply, setPlaceOfSupply] = useState('Maharashtra (27)');
 
-  // Bank details
-  const [bankName, setBankName] = useState('HDFC Bank Ltd');
-  const [accountNo, setAccountNo] = useState('50200098765432');
-  const [ifscCode, setIfscCode] = useState('HDFC0001234');
-  const [branch, setBranch] = useState('Andheri West, Mumbai');
+  // Bank details bound to real MTS Decor MongoDB Profile
+  const [bankName, setBankName] = useState(company.bankName || '');
+  const [accountNo, setAccountNo] = useState(company.accountNo || '');
+  const [ifscCode, setIfscCode] = useState(company.ifscCode || '');
+  const [branch, setBranch] = useState(company.branch || '');
+
+  useEffect(() => {
+    if (!show) return;
+    fetchMtsCompanyProfile()
+      .then((fresh) => {
+        if (!fresh) return;
+        if (!header.contractorName && fresh.name) setContractorName(fresh.name);
+        if (fresh.tagline) setContractorTagline(fresh.tagline);
+        if (!header.contractorGstin && fresh.gstin) setContractorGstin(fresh.gstin);
+        if (!header.contractorAddress && fresh.address) setContractorAddress(fresh.address);
+        if (!header.contractorPhone && fresh.phone) setContractorPhone(fresh.phone);
+        if (fresh.sacCode) setSacCode(fresh.sacCode);
+        if (fresh.bankName) setBankName(fresh.bankName);
+        if (fresh.accountNo) setAccountNo(fresh.accountNo);
+        if (fresh.ifscCode) setIfscCode(fresh.ifscCode);
+        if (fresh.branch) setBranch(fresh.branch);
+        if (fresh.signatureDataUrl) setSignatureDataUrl(fresh.signatureDataUrl);
+      })
+      .catch(() => {});
+  }, [show]);
+
+  if (!show || !projectData) return null;
 
   // Calculations
   const taxableValue = totalNetAmount;
@@ -169,14 +193,18 @@ export default function GstInvoiceModal({
                     {contractorName}
                   </h3>
                   <div className="text-secondary extra-small fw-semibold mb-1">
-                    Civil &amp; Interior Turnkey Contracting Specialist
+                    {contractorTagline}
                   </div>
-                  <div className="extra-small text-muted" style={{ lineHeight: '1.4' }}>
-                    {contractorAddress} • Phone: {contractorPhone}
-                  </div>
-                  <div className="extra-small fw-bold text-dark mt-1">
-                    GSTIN / UIN: <span className="font-monospace text-primary">{contractorGstin}</span>
-                  </div>
+                  {(contractorAddress || contractorPhone) && (
+                    <div className="extra-small text-muted" style={{ lineHeight: '1.4' }}>
+                      {contractorAddress}{contractorAddress && contractorPhone ? ' • ' : ''}{contractorPhone ? `Phone: ${contractorPhone}` : ''}
+                    </div>
+                  )}
+                  {contractorGstin && (
+                    <div className="extra-small fw-bold text-dark mt-1">
+                      GSTIN / UIN: <span className="font-monospace text-primary">{contractorGstin}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="col-5 text-end">
@@ -353,7 +381,11 @@ export default function GstInvoiceModal({
                 </div>
 
                 <div className="col-5 text-center">
-                  <div style={{ height: '55px' }}></div>
+                  <div className="d-flex align-items-end justify-content-center" style={{ height: '55px' }}>
+                    {signatureDataUrl && (
+                      <img src={signatureDataUrl} alt="Authorized Signature" style={{ maxHeight: '50px', maxWidth: '180px', objectFit: 'contain' }} />
+                    )}
+                  </div>
                   <div className="border-top border-dark pt-1">
                     <div className="fw-bold text-dark extra-small text-uppercase">For {contractorName}</div>
                     <small className="text-muted extra-small">Authorized Signatory / Proprietary Seal</small>

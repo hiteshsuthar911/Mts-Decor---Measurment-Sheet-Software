@@ -1,19 +1,21 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter, HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
-import DownloadPage from './pages/DownloadPage';
-import AdminPanel from './pages/AdminPanel';
-import ProjectsPage from './pages/ProjectsPage';
-import MeasurementSheet from './pages/MeasurementSheet';
-import ProfilePage from './pages/ProfilePage';
-import UnderConstructionPage from './pages/UnderConstructionPage';
-import ClientSignPortal from './pages/ClientSignPortal';
-import SiteEngineerPortal from './pages/SiteEngineerPortal';
-import PublicPdfViewer from './pages/PublicPdfViewer';
-import MailDispatchPage from './pages/MailDispatchPage';
-import EnterpriseBlueprintPage from './pages/EnterpriseBlueprintPage';
-import { getSession, isLoggedIn, logout } from './utils/auth';
+import AppLoader from './components/AppLoader';
+import { getSession, logout } from './utils/auth';
+import { setCachedCompanyProfile } from './utils/companyProfile';
 import { api } from './utils/api';
+
+const DownloadPage = lazy(() => import('./pages/DownloadPage'));
+const AdminPanel = lazy(() => import('./pages/AdminPanel'));
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage'));
+const MeasurementSheet = lazy(() => import('./pages/MeasurementSheet'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const UnderConstructionPage = lazy(() => import('./pages/UnderConstructionPage'));
+const ClientSignPortal = lazy(() => import('./pages/ClientSignPortal'));
+const SiteEngineerPortal = lazy(() => import('./pages/SiteEngineerPortal'));
+const PublicPdfViewer = lazy(() => import('./pages/PublicPdfViewer'));
+const MailDispatchPage = lazy(() => import('./pages/MailDispatchPage'));
 
 const isFileProtocol = typeof window !== 'undefined' && (
   window.location.protocol === 'file:' || 
@@ -84,13 +86,17 @@ export default function App() {
   useEffect(() => {
     const session = getSession();
     if (session?.token) {
-      api.get('/auth/verify-token').catch(() => {
+      api.get('/auth/verify-token').then((res) => {
+        if (res?.user?.company) {
+          setCachedCompanyProfile(res.user.company);
+        }
+      }).catch(() => {
         logout();
         if (typeof window !== 'undefined') {
           const rawHash = window.location.hash || '';
           const hashPath = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
           const path = hashPath || window.location.pathname || '';
-          const isPublic = path.startsWith('/sign') || path.startsWith('/engineer') || path.startsWith('/review') || path.startsWith('/site-review') || path.startsWith('/pdf') || path.startsWith('/view') || path.startsWith('/verify') || path.startsWith('/login') || path.startsWith('/download') || path.startsWith('/apps') || path.startsWith('/enterprise-blueprint') || path.startsWith('/b2b-plan') || path.startsWith('/pricing-calculator');
+          const isPublic = path.startsWith('/sign') || path.startsWith('/engineer') || path.startsWith('/review') || path.startsWith('/site-review') || path.startsWith('/pdf') || path.startsWith('/view') || path.startsWith('/verify') || path.startsWith('/login') || path.startsWith('/download') || path.startsWith('/apps');
           if (!isPublic) {
             if (window.location.protocol === 'file:' || window.isElectron || window.electronAPI) {
               window.location.hash = '#/login';
@@ -105,7 +111,8 @@ export default function App() {
   return (
     <Router>
       <ScrollToTop />
-      <Routes>
+      <Suspense fallback={<AppLoader />}>
+        <Routes>
         {/* ── 1. PUBLIC PORTAL & VERIFIED PDF VIEWER ROUTES ── */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/pdf/:projectId" element={<PublicPdfViewer />} />
@@ -119,9 +126,6 @@ export default function App() {
         <Route path="/construction" element={<UnderConstructionPage />} />
         <Route path="/download" element={<DownloadPage />} />
         <Route path="/apps" element={<DownloadPage />} />
-        <Route path="/enterprise-blueprint" element={<EnterpriseBlueprintPage />} />
-        <Route path="/b2b-plan" element={<EnterpriseBlueprintPage />} />
-        <Route path="/pricing-calculator" element={<EnterpriseBlueprintPage />} />
 
         {/* ── 2. SOFTWARE OPERATIONAL ADMIN PORTAL ── */}
         <Route
@@ -186,6 +190,7 @@ export default function App() {
         {/* Default: redirect based on role */}
         <Route path="*" element={<DefaultRedirect />} />
       </Routes>
+      </Suspense>
     </Router>
   );
 }

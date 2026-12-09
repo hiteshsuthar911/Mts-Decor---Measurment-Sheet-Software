@@ -15,9 +15,10 @@ import { numberToIndianWords } from '../utils/numberToWords';
 import { generatePdfBase64FromPages } from '../utils/pdfExport';
 import { savePdfFile } from '../utils/storage';
 import { generateVerificationQRCode } from '../utils/qrCode';
+import { getMtsCompanyProfile } from '../utils/companyProfile';
 
 // ── Signature Block Component ─────────────────────────────────────────────────
-function SignatureBlock({ signatories, clientApproval }) {
+function SignatureBlock({ signatories, clientApproval, companySignatureUrl }) {
   return (
     <div className="mt-4 pt-2 border-top signature-block-print">
       <div className="d-flex flex-wrap justify-content-between align-items-end" style={{ gap: '1.5rem' }}>
@@ -43,13 +44,20 @@ function SignatureBlock({ signatories, clientApproval }) {
         )}
 
         <div className="d-flex flex-wrap justify-content-around align-items-end flex-grow-1" style={{ gap: '2rem' }}>
-          {signatories && signatories.map((sig, i) => (
-            <div key={i} className="text-center" style={{ minWidth: '160px', flex: '1 1 140px', maxWidth: '240px' }}>
-              <div style={{ height: '36px', borderBottom: '1.5px solid #222', marginBottom: '6px' }}></div>
-              <div className="fw-bold text-uppercase sig-label" style={{ fontSize: '11px' }}>{sig.label}</div>
-              {sig.sub && <div className="text-muted sig-sub" style={{ fontSize: '9px' }}>{sig.sub}</div>}
-            </div>
-          ))}
+          {signatories && signatories.map((sig, i) => {
+            const showContractorSig = i === 1 && companySignatureUrl;
+            return (
+              <div key={i} className="text-center" style={{ minWidth: '160px', flex: '1 1 140px', maxWidth: '240px' }}>
+                <div className="d-flex align-items-end justify-content-center" style={{ height: '36px', borderBottom: '1.5px solid #222', marginBottom: '6px' }}>
+                  {showContractorSig && (
+                    <img src={companySignatureUrl} alt="Contractor Signatory" style={{ maxHeight: '34px', maxWidth: '140px', objectFit: 'contain' }} />
+                  )}
+                </div>
+                <div className="fw-bold text-uppercase sig-label" style={{ fontSize: '11px' }}>{sig.label}</div>
+                {sig.sub && <div className="text-muted sig-sub" style={{ fontSize: '9px' }}>{sig.sub}</div>}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -67,8 +75,15 @@ export default function PrintSheetView({
   initialViewMode = 'full',
   onUpdateTaxPercent
 }) {
+  const company = getMtsCompanyProfile();
   const header = projectData?.header || {};
+  const contractorTitle = header.contractorName || company.name || 'MTS DECOR';
   const areas = Array.isArray(projectData?.areas) ? projectData.areas : [];
+  const areasWithPhotos = useMemo(
+    () => areas.filter(a => Array.isArray(a.photos) && a.photos.length > 0),
+    [areas]
+  );
+  const [includePhotoAppendix, setIncludePhotoAppendix] = useState(true);
   
   // Custom GST / Tax Rate for Print — defaults to project setting or 0%
   const projectSavedTax = projectData?.settings?.taxPercent !== undefined ? parseFloat(projectData.settings.taxPercent) : 0;
@@ -766,6 +781,19 @@ export default function PrintSheetView({
             </button>
           )}
 
+          {areasWithPhotos.length > 0 && (
+            <button
+              type="button"
+              className={`btn btn-xs fw-bold px-2 ${includePhotoAppendix ? 'btn-primary shadow-xs' : 'btn-outline-secondary'}`}
+              onClick={() => setIncludePhotoAppendix(v => !v)}
+              style={{ borderRadius: '4px', fontSize: '11px', height: '24px' }}
+              title="Include compressed site photo proofs at the end of the printed PDF"
+            >
+              <i className="bi bi-camera-fill me-1"></i>
+              Photos ({areasWithPhotos.reduce((acc, a) => acc + (a.photos?.length || 0), 0)})
+            </button>
+          )}
+
           {/* GST / Tax Rate Selector for Print */}
           {billingMode && (
             <div className="d-flex align-items-center gap-1.5 bg-light border rounded px-2 py-0.5 ms-auto shadow-xs" title="Adjust or remove GST for print & bill">
@@ -1303,7 +1331,11 @@ export default function PrintSheetView({
 
             {/* Signature on the final sheet page */}
             {(isSinglePage || (!showAbstract && pageIdx === displayedPages.length - 1)) && (
-              <SignatureBlock signatories={signatories} clientApproval={projectData?.clientApproval} />
+              <SignatureBlock
+                signatories={signatories}
+                clientApproval={projectData?.clientApproval}
+                companySignatureUrl={company.signatureDataUrl}
+              />
             )}
           </div>
         );
@@ -1311,6 +1343,52 @@ export default function PrintSheetView({
 
       {/* ABSTRACT / SUMMARY PAGE (Rendered at end of full book if toggled ON) */}
       {viewMode === 'full' && showAbstract && renderSummarySheet()}
+
+      {/* SITE PHOTO PROOF APPENDIX (Rendered when areas have attached site photos) */}
+      {includePhotoAppendix && areasWithPhotos.length > 0 && (
+        <div className="contractor-sheet-page bg-white p-3 p-md-4 mx-auto shadow-sm mb-5">
+          <div className="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom border-2 border-dark">
+            <div>
+              <h5 className="fw-bolder text-uppercase mb-0">{contractorTitle}</h5>
+              <div className="text-muted extra-small text-uppercase">
+                Site Photographic Proof Appendix &bull; {header.projectName || 'Measurement Book'}
+              </div>
+            </div>
+            <span className="badge bg-dark text-white text-uppercase">
+              {areasWithPhotos.reduce((acc, a) => acc + (a.photos?.length || 0), 0)} Verified Photos
+            </span>
+          </div>
+
+          <div className="row g-3">
+            {areasWithPhotos.flatMap((area) =>
+              (area.photos || []).map((photo) => (
+                <div key={photo.id} className="col-6 col-md-4">
+                  <div className="border rounded p-2 h-100 bg-light-subtle">
+                    <img
+                      src={photo.dataUrl}
+                      alt={photo.caption || 'Site Proof'}
+                      style={{ width: '100%', height: '165px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #ddd' }}
+                    />
+                    <div className="fw-bold text-dark extra-small text-uppercase mt-2">
+                      {photo.caption || area.room || area.parentCategory}
+                    </div>
+                    <div className="text-muted" style={{ fontSize: '9.5px' }}>
+                      {area.parentCategory || 'General'}
+                      {area.floor ? ` • FL: ${area.floor}` : ''}
+                      {area.flat ? ` • FLAT: ${area.flat}` : ''}
+                    </div>
+                    {photo.capturedAt && (
+                      <div className="text-secondary" style={{ fontSize: '9px' }}>
+                        Captured: {new Date(photo.capturedAt).toLocaleString('en-IN')}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

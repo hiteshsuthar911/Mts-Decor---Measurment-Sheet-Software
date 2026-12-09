@@ -79,7 +79,7 @@ app.use('/api/founder-slides', require('./routes/founderSlides'));
 app.use('/api/backup',         require('./routes/backup'));
 app.use('/api/labour-rates',   require('./routes/civilLabourRates'));
 app.use('/api/mail',           require('./routes/mail'));
-app.use('/api/license',        require('./routes/license'));
+app.use('/api/ai',             require('./routes/ai'));
 
 // Direct download endpoints for Windows & Mac builds
 app.get('/api/download/windows', (req, res) => {
@@ -109,10 +109,13 @@ app.get('/api/health', (req, res) => res.json({
   time: new Date().toISOString() 
 }));
 
-// ── Serve React Frontend in Production ────────────────────
+// ── Serve React Frontend & Astro Branding Site ────────────
 const distPath = path.join(__dirname, '../dist');
-const websitePath = path.join(__dirname, '../website');
+const websitePath = path.join(__dirname, '../website/dist');
 app.use('/branding', express.static(websitePath));
+app.get('/branding', (req, res) => {
+  res.sendFile(path.join(websitePath, 'index.html'));
+});
 app.use(express.static(distPath));
 // Fallback for nested asset requests
 app.use('/sheet/assets', express.static(path.join(distPath, 'assets')));
@@ -123,7 +126,7 @@ app.use('/verify/assets', express.static(path.join(distPath, 'assets')));
 
 // Client-side SPA routing fallback
 app.use((req, res, next) => {
-  if (req.method === 'GET' && !req.path.startsWith('/api')) {
+  if (req.method === 'GET' && !req.path.startsWith('/api') && !req.path.startsWith('/branding')) {
     return res.sendFile(path.join(distPath, 'index.html'), err => {
       if (err) next(err);
     });

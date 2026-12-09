@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { UNIT_OPTIONS, COMMON_ROOM_AREAS, WORK_CATEGORIES } from '../data/categories';
 import { createEmptyItem, createEmptyArea } from '../data/sampleData';
 import { calculateLineItemTotal, calculateAreaTotals, formatNumber, isLengthUnit, isCountUnit } from '../utils/calculations';
+import { parseVoiceWithAI } from '../utils/voiceParser';
 
 // Standard architectural cutout presets for rapid site deductions
 const ARCHITECTURAL_CUTOUTS = [
@@ -173,6 +174,10 @@ export default function QuickMeasureModal({
   const [addedCount, setAddedCount] = useState(0);
   const [lastAddedFeedback, setLastAddedFeedback] = useState(null);
   const [isListening, setIsListening] = useState(false);
+  const [voiceText, setVoiceText] = useState('');
+  const [voiceParsedItems, setVoiceParsedItems] = useState([]);
+  const [voiceParsing, setVoiceParsing] = useState(false);
+  const [showVoiceBar, setShowVoiceBar] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
   // Audio synthesizer for click feedback on noisy sites
@@ -436,11 +441,58 @@ export default function QuickMeasureModal({
     setFieldTab('measure');
   };
 
-  // Voice dictation
+  const handleParseVoiceCommand = async (textToParse) => {
+    const clean = String(textToParse ?? voiceText).trim();
+    if (!clean) return;
+    setVoiceParsing(true);
+    try {
+      const res = await parseVoiceWithAI(clean, unit);
+      const parsed = Array.isArray(res?.items) ? res.items : [];
+      setVoiceParsedItems(parsed);
+      // If a single item was parsed, also populate the live keypad immediately
+      if (parsed.length === 1) {
+        const it = parsed[0];
+        setIsLess(Boolean(it.isLess));
+        if (it.remark) setRemark(it.remark);
+        if (it.unit) setUnit(it.unit);
+        if (it.quantity) setQuantity(String(it.quantity));
+        if (it.length !== undefined) setLength(String(it.length));
+        if (it.height !== undefined) setHeight(String(it.height));
+      }
+    } finally {
+      setVoiceParsing(false);
+    }
+  };
+
+  const handleInsertParsedVoiceItems = () => {
+    if (!voiceParsedItems.length || !activeArea?.id) return;
+    const newRows = voiceParsedItems.map((it) => {
+      const u = it.unit || unit || 'SFT';
+      const row = createEmptyItem(u);
+      row.isLess = Boolean(it.isLess);
+      row.remark = it.remark || (row.isLess ? 'Deduction / Cut' : 'Measured Work');
+      row.quantity = String(it.quantity || '1');
+      row.length = String(it.length || '');
+      row.height = (isLengthUnit(u) || isCountUnit(u)) ? '' : String(it.height || '');
+      if (currentSection) row.section = currentSection;
+      return row;
+    });
+    const updatedAreas = areas.map((a) =>
+      a.id === activeArea.id ? { ...a, items: [...(a.items || []), ...newRows] } : a
+    );
+    onUpdateProjectData((prev) => ({ ...prev, areas: updatedAreas }));
+    playClickSound(1300, 0.08);
+    setAddedCount((c) => c + newRows.length);
+    setVoiceParsedItems([]);
+    setVoiceText('');
+    setShowVoiceBar(false);
+  };
+
+  // Voice dictation with AI / local dimension parsing
   const handleToggleVoice = () => {
+    setShowVoiceBar(true);
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert('Voice dictation is not supported by this browser. Please use Chrome on Android or Safari on iPhone.');
       return;
     }
 
@@ -462,7 +514,8 @@ export default function QuickMeasureModal({
       recognition.onresult = (event) => {
         const transcript = event.results[0][0].transcript;
         if (transcript) {
-          setRemark(prev => (prev ? `${prev} ${transcript}` : transcript));
+          setVoiceText(transcript);
+          handleParseVoiceCommand(transcript);
         }
       };
 
@@ -714,15 +767,66 @@ export default function QuickMeasureModal({
                 <button
                   type="button"
                   className={`btn btn-xs p-1.5 rounded-circle border d-flex align-items-center justify-content-center ${
-                    isListening ? 'btn-danger text-white' : 'btn-light text-muted'
+                    isListening ? 'btn-danger text-white' : showVoiceBar ? 'btn-primary text-white' : 'btn-light text-muted'
                   }`}
                   style={{ width: '32px', height: '32px', borderColor: '#cbd5e1' }}
                   onClick={handleToggleVoice}
-                  title="Voice Dictation"
+                  title="AI Voice-to-Measurement Dictation"
                 >
-                  <i className={`bi ${isListening ? 'bi-mic-fill' : 'bi-mic'} ${isListening ? 'text-white' : 'text-danger'}`} style={{ fontSize: '14px' }}></i>
+                  <i className={`bi ${isListening ? 'bi-mic-fill' : 'bi-mic'} ${isListening || showVoiceBar ? 'text-white' : 'text-danger'}`} style={{ fontSize: '14px' }}></i>
                 </button>
               </div>
+
+              {/* AI Voice / Natural Language Measurement Bar */}
+              {showVoiceBar && (
+                <div className="p-2 rounded-2 bg-light border mt-1">
+                  <div className="d-flex align-items-center gap-1.5">
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder='e.g. "Wall tile 14.5 by 10 minus window 5 by 4"'
+                      value={voiceText}
+                      onChange={(e) => setVoiceText(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') handleParseVoiceCommand(voiceText); }}
+                      style={{ fontSize: '11.5px' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-xs fw-bold text-nowrap px-2.5"
+                      onClick={() => handleParseVoiceCommand(voiceText)}
+                      disabled={voiceParsing || !voiceText.trim()}
+                    >
+                      {voiceParsing ? '...' : 'Parse'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-xs px-1.5"
+                      onClick={() => { setShowVoiceBar(false); setVoiceParsedItems([]); }}
+                      title="Close Voice Bar"
+                    >
+                      <i className="bi bi-x-lg" />
+                    </button>
+                  </div>
+                  {voiceParsedItems.length > 0 && (
+                    <div className="mt-1.5 d-flex flex-wrap align-items-center justify-content-between gap-1">
+                      <div className="d-flex flex-wrap gap-1">
+                        {voiceParsedItems.map((it, idx) => (
+                          <span key={idx} className={`badge ${it.isLess ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success'} border extra-small`}>
+                            {it.isLess ? '−LESS' : '+ADD'} {it.remark}: {it.length}{it.height ? `×${it.height}` : ''} {it.unit}
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-success btn-xs fw-bold px-2"
+                        onClick={handleInsertParsedVoiceItems}
+                      >
+                        + Insert {voiceParsedItems.length} Row(s)
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Quick Preset Chips */}
               <div className="d-flex align-items-center gap-1 overflow-x-auto pb-0.5" style={{ scrollbarWidth: 'none', whiteSpace: 'nowrap' }}>

@@ -11,10 +11,15 @@ export default function SummaryDashboard({
   onOpenRateMaster,
   onOpenSummaryPrint,
   onOpenGstInvoice,
-  onUpdateRaBilling
+  onUpdateRaBilling,
+  onUpdateBoqTarget,
+  onOpenAiAudit
 }) {
   const [activeTab, setActiveTab] = useState('category'); // 'category' | 'unit' | 'floor' | 'raBilling'
   const [expandedCategory, setExpandedCategory] = useState(null);
+  const boqTargets = projectData?.boqTargets || projectData?.data?.boqTargets || {};
+  const [showBoqVariance, setShowBoqVariance] = useState(() => Object.keys(boqTargets).length > 0);
+  const totalTableCols = 4 + (showBoqVariance ? 2 : 0) + (billingMode ? 3 : 0);
 
   const grandTotals = rawTotals || {
     categoryRollup: [],
@@ -98,6 +103,19 @@ export default function SummaryDashboard({
 
           {/* Action Buttons */}
           <div className="d-flex flex-wrap align-items-center gap-2">
+            {onOpenAiAudit && (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-warning text-dark fw-bold d-inline-flex align-items-center gap-1 px-2.5 py-1"
+                style={{ fontSize: '11px' }}
+                onClick={onOpenAiAudit}
+                title="Run One-Click AI Audit before sending bill"
+              >
+                <i className="bi bi-shield-check text-primary"></i>
+                <span>AI Audit</span>
+              </button>
+            )}
+
             {onOpenSummaryPrint && (
               <button
                 type="button"
@@ -189,13 +207,25 @@ export default function SummaryDashboard({
         {/* TAB 1: Category Roll-Up with In-Place Editable Rates */}
         {activeTab === 'category' && (
           <div className="summary-tab-category">
-            <div className="d-flex flex-wrap justify-content-between align-items-center mb-2 px-1">
+            <div className="d-flex flex-wrap justify-content-between align-items-center mb-2 px-1 gap-2">
               <span className="text-secondary extra-small fw-semibold">
                 <i className="bi bi-pencil-square me-1 text-primary"></i> Edit Unit Rates directly in the table below to automatically update sheet line items.
               </span>
-              <span className="badge bg-secondary-subtle text-secondary extra-small">
-                {grandTotals.categoryRollup.length} WORK CATEGORIES
-              </span>
+              <div className="d-flex align-items-center gap-2">
+                <button
+                  type="button"
+                  className={`btn btn-xs fw-bold px-2 py-1 ${showBoqVariance ? 'btn-primary shadow-xs' : 'btn-outline-primary'}`}
+                  style={{ fontSize: '11px' }}
+                  onClick={() => setShowBoqVariance((v) => !v)}
+                  title="Compare Quoted BOQ quantities against Executed measurements"
+                >
+                  <i className="bi bi-clipboard2-data me-1"></i>
+                  {showBoqVariance ? 'BOQ Variance: ON' : 'Compare Quoted BOQ'}
+                </button>
+                <span className="badge bg-secondary-subtle text-secondary extra-small">
+                  {grandTotals.categoryRollup.length} WORK CATEGORIES
+                </span>
+              </div>
             </div>
 
             <div className="table-responsive border rounded-2 shadow-xs">
@@ -205,7 +235,17 @@ export default function SummaryDashboard({
                     <th style={{ width: '40px' }}>#</th>
                     <th style={{ width: '28%' }} className="text-start">Work Category</th>
                     <th style={{ width: '8%' }}>Unit</th>
-                    <th style={{ width: '15%' }} className="text-end">Net Measured Qty</th>
+                    {showBoqVariance && (
+                      <th style={{ width: '13%' }} className="text-end bg-info-subtle text-dark">
+                        Quoted BOQ
+                      </th>
+                    )}
+                    <th style={{ width: '14%' }} className="text-end">Executed Qty</th>
+                    {showBoqVariance && (
+                      <th style={{ width: '14%' }} className="text-center bg-info-subtle text-dark">
+                        BOQ Variance
+                      </th>
+                    )}
                     {billingMode && (
                       <th style={{ width: '18%' }} className="text-end bg-warning-subtle text-dark">
                         Unit Rate ({currencySymbol})
@@ -266,9 +306,68 @@ export default function SummaryDashboard({
                               {row.unit}
                             </span>
                           </td>
+
+                          {/* Quoted BOQ Input Column */}
+                          {showBoqVariance && (() => {
+                            const boqKey = `${row.parentCategory}::${row.unit}`;
+                            const quotedVal = parseFloat(boqTargets[boqKey]) || 0;
+                            return (
+                              <td className="text-end bg-info-subtle bg-opacity-25">
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  disabled={!onUpdateBoqTarget}
+                                  className="form-control form-control-sm text-end fw-bold bg-white font-monospace ms-auto"
+                                  style={{ maxWidth: '110px' }}
+                                  defaultValue={quotedVal > 0 ? quotedVal : ''}
+                                  placeholder="BOQ Qty"
+                                  onBlur={(e) => {
+                                    if (onUpdateBoqTarget) {
+                                      const parsed = Math.max(0, parseFloat(e.target.value) || 0);
+                                      onUpdateBoqTarget(boqKey, parsed);
+                                    }
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && onUpdateBoqTarget) {
+                                      const parsed = Math.max(0, parseFloat(e.target.value) || 0);
+                                      onUpdateBoqTarget(boqKey, parsed);
+                                      e.target.blur();
+                                    }
+                                  }}
+                                />
+                              </td>
+                            );
+                          })()}
+
                           <td className="text-end fw-bold font-monospace text-primary">
                             {formatNumber(row.totalQty)}
                           </td>
+
+                          {/* BOQ % Completed & Extra/Remaining Variance */}
+                          {showBoqVariance && (() => {
+                            const boqKey = `${row.parentCategory}::${row.unit}`;
+                            const quotedVal = parseFloat(boqTargets[boqKey]) || 0;
+                            if (quotedVal <= 0) {
+                              return (
+                                <td className="text-center text-muted extra-small">
+                                  No BOQ set
+                                </td>
+                              );
+                            }
+                            const pct = Math.round((row.totalQty / quotedVal) * 100);
+                            const diff = row.totalQty - quotedVal;
+                            const isExtra = diff > 0.005;
+                            return (
+                              <td className="text-center">
+                                <div className="d-flex flex-column align-items-center gap-0.5">
+                                  <span className={`badge ${isExtra ? 'bg-danger text-white' : pct >= 100 ? 'bg-success text-white' : 'bg-info-subtle text-dark border'} extra-small font-monospace`}>
+                                    {pct}% {isExtra ? `(+${formatNumber(diff)} EXTRA)` : `(${formatNumber(Math.abs(diff))} left)`}
+                                  </span>
+                                </div>
+                              </td>
+                            );
+                          })()}
 
                           {/* Editable Rate Input Column */}
                           {billingMode && (
@@ -321,7 +420,7 @@ export default function SummaryDashboard({
                         {/* Expandable Breakdown of Areas under this category */}
                         {isExpanded && (
                           <tr className="bg-light">
-                            <td colSpan={billingMode ? 7 : 4} className="p-3">
+                            <td colSpan={totalTableCols} className="p-3">
                               <div className="bg-white p-3 rounded border shadow-xs">
                                 <h6 className="fw-bold extra-small text-uppercase text-secondary mb-2">
                                   <i className="bi bi-geo-alt-fill text-danger me-1"></i> Measured Areas Breakdown for &quot;{row.parentCategory}&quot;
@@ -368,7 +467,7 @@ export default function SummaryDashboard({
 
                   {grandTotals.categoryRollup.length === 0 && (
                     <tr>
-                      <td colSpan={billingMode ? 7 : 4} className="text-center py-4 text-muted">
+                      <td colSpan={totalTableCols} className="text-center py-4 text-muted">
                         No measurements available on this sheet yet.
                       </td>
                     </tr>
@@ -377,7 +476,7 @@ export default function SummaryDashboard({
 
                 <tfoot className="table-light fw-bold border-top border-2 border-dark">
                   <tr>
-                    <td colSpan={3} className="text-end text-uppercase pe-3">Grand Total Net Work Done:</td>
+                    <td colSpan={showBoqVariance ? 4 : 3} className="text-end text-uppercase pe-3">Grand Total Net Work Done:</td>
                     <td className="text-end font-monospace text-primary">
                       {grandTotals.isMultiUnit ? (
                         <div className="d-flex flex-column align-items-end" style={{ fontSize: '11px', lineHeight: 1.25 }}>
@@ -392,6 +491,7 @@ export default function SummaryDashboard({
                         <span className="fs-6">{formatNumber(grandTotals.totalNetQty)}</span>
                       )}
                     </td>
+                    {showBoqVariance && <td></td>}
                     {billingMode && <td></td>}
                     {billingMode && (
                       <td className="text-end font-monospace text-dark fs-6">

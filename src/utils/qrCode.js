@@ -8,7 +8,9 @@ import QRCode from 'qrcode';
  */
 export async function generateVerificationQRCode(projectData, pageNumber = 1, explicitProjectId = null) {
   try {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://mtsdecor.com';
+    const origin = typeof window !== 'undefined' && window.location.protocol !== 'file:'
+      ? window.location.origin
+      : 'https://mtsdecor.software';
     const projectId = explicitProjectId || projectData?.id || projectData?._id || projectData?.header?.projectId || 'doc-mts';
     
     // Direct public PDF view URL that can be opened on any phone camera without login
@@ -36,7 +38,9 @@ export async function generateVerificationQRCode(projectData, pageNumber = 1, ex
  */
 export async function generateVerificationQRSvg(projectData, pageNumber = 1, explicitProjectId = null) {
   try {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://mtsdecor.com';
+    const origin = typeof window !== 'undefined' && window.location.protocol !== 'file:'
+      ? window.location.origin
+      : 'https://mtsdecor.software';
     const projectId = explicitProjectId || projectData?.id || projectData?._id || projectData?.header?.projectId || 'doc-mts';
     const verifyUrl = `${origin}/pdf/${projectId}`;
 

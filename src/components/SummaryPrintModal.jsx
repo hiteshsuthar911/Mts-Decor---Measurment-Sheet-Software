@@ -2,6 +2,7 @@ import React from 'react';
 import { formatNumber, formatCurrency, formatDateDisplay } from '../utils/calculations';
 import { numberToIndianWords } from '../utils/numberToWords';
 import { shareViaWhatsApp } from '../utils/whatsappShare';
+import { getMtsCompanyProfile } from '../utils/companyProfile';
 
 export default function SummaryPrintModal({
   show,
@@ -14,6 +15,7 @@ export default function SummaryPrintModal({
 }) {
   if (!show || !projectData) return null;
 
+  const company = getMtsCompanyProfile();
   const header = projectData.header || {};
   const categoryRollup = grandTotals?.categoryRollup || [];
   const totalNetQty = grandTotals?.totalNetQty || 0;
@@ -89,11 +91,16 @@ export default function SummaryPrintModal({
               {/* Document Header */}
               <div className="text-center pb-3 border-bottom border-2 border-dark mb-4">
                 <h3 className="fw-bolder text-uppercase mb-1 tracking-wider text-dark" style={{ letterSpacing: '1.5px', fontSize: '1.35rem' }}>
-                  {header.contractorName || 'MTS DECOR'}
+                  {header.contractorName || company.name || 'MTS DECOR'}
                 </h3>
-                <div className="text-muted small mb-2 fw-semibold">
-                  Interior Decoration, Turnkey Contracting &amp; Civil Measurement Specialists
+                <div className="text-muted small mb-1 fw-semibold">
+                  {company.tagline || 'Interior Decoration, Turnkey Contracting & Civil Measurement Specialists'}
                 </div>
+                {(company.address || company.phone || company.gstin) && (
+                  <div className="text-muted extra-small mb-2">
+                    {[company.address, company.phone ? `Tel: ${company.phone}` : '', company.gstin ? `GSTIN: ${company.gstin}` : ''].filter(Boolean).join(' • ')}
+                  </div>
+                )}
                 <div className="badge bg-dark text-white text-uppercase px-3 py-1 fs-6 fw-bold tracking-wide">
                   ABSTRACT OF MEASUREMENT &amp; SUMMARY SHEET ({raNumber})
                 </div>
@@ -287,7 +294,11 @@ export default function SummaryPrintModal({
                   </div>
                 </div>
                 <div className="col-4">
-                  <div style={{ height: '55px' }}></div>
+                  <div className="d-flex align-items-end justify-content-center" style={{ height: '55px' }}>
+                    {company.signatureDataUrl && (
+                      <img src={company.signatureDataUrl} alt="Contractor Signature" style={{ maxHeight: '50px', maxWidth: '160px', objectFit: 'contain' }} />
+                    )}
+                  </div>
                   <div className="border-top border-dark pt-1">
                     <div className="fw-bold text-dark extra-small text-uppercase">Project Manager / Contractor</div>
                     <small className="text-muted extra-small">Checked &amp; Certified</small>

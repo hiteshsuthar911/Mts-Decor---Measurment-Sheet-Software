@@ -1,20 +1,23 @@
 import { api, BASE_URL } from '../utils/api';
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
 import Header from '../components/Header';
 import QuickStatsBar from '../components/QuickStatsBar';
 import AreaBlock from '../components/AreaBlock';
-import SummaryDashboard from '../components/SummaryDashboard';
-import PrintSheetView from '../components/PrintSheetView';
 import VerifyModal from '../components/VerifyModal';
-import QuickMeasureModal from '../components/QuickMeasureModal';
-import RateMasterModal from '../components/RateMasterModal';
-import ClientApprovalModal from '../components/ClientApprovalModal';
-import SiteEngineerReviewModal from '../components/SiteEngineerReviewModal';
-import SummaryPrintModal from '../components/SummaryPrintModal';
-import GstInvoiceModal from '../components/GstInvoiceModal';
-import MailDispatchModal from '../components/MailDispatchModal';
-import WhatsAppShareModal from '../components/WhatsAppShareModal';
+
+const SummaryDashboard = lazy(() => import('../components/SummaryDashboard'));
+const PrintSheetView = lazy(() => import('../components/PrintSheetView'));
+const QuickMeasureModal = lazy(() => import('../components/QuickMeasureModal'));
+const RateMasterModal = lazy(() => import('../components/RateMasterModal'));
+const ClientApprovalModal = lazy(() => import('../components/ClientApprovalModal'));
+const SiteEngineerReviewModal = lazy(() => import('../components/SiteEngineerReviewModal'));
+const SummaryPrintModal = lazy(() => import('../components/SummaryPrintModal'));
+const GstInvoiceModal = lazy(() => import('../components/GstInvoiceModal'));
+const MailDispatchModal = lazy(() => import('../components/MailDispatchModal'));
+const WhatsAppShareModal = lazy(() => import('../components/WhatsAppShareModal'));
+const SheetImporterModal = lazy(() => import('../components/SheetImporterModal'));
+const AiAuditModal = lazy(() => import('../components/AiAuditModal'));
 import { applyRatesToProject, updateCategoryRateInProject } from '../utils/rateMaster';
 import { saveRevision } from '../utils/revisionHistory';
 import { getSession, logout } from '../utils/auth';
@@ -22,6 +25,14 @@ import { calculateProjectGrandTotals, groupAreasIntoPages, calculateSheetPageTot
 import { exportToExcel } from '../utils/exportUtils';
 import { createEmptyArea } from '../data/sampleData';
 import { getProject, saveProject, revokeClientApproval, duplicateProject, saveExcelFile } from '../utils/storage';
+import {
+  cacheProjectOffline,
+  getCachedProjectOffline,
+  enqueueOfflineSave,
+  getPendingOfflineSave,
+  clearPendingOfflineSave,
+  flushOfflineSyncQueue
+} from '../utils/offlineSync';
 import AppLoader from '../components/AppLoader';
 
 export default function MeasurementSheet() {
@@ -56,12 +67,17 @@ export default function MeasurementSheet() {
   const [showEngineerReview, setShowEngineerReview] = useState(false);
   const [showMailModal, setShowMailModal]           = useState(false);
   const [showWhatsAppModal, setShowWhatsAppModal]   = useState(false);
+  const [showImporterModal, setShowImporterModal]   = useState(false);
+  const [showAiAudit, setShowAiAudit]               = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [notFound, setNotFound]         = useState(false);
   const [fetchError, setFetchError]     = useState('');
   const [pageLoading, setPageLoading]   = useState(true);
   const [isSaving, setIsSaving]         = useState(false);
   const [lastSavedAt, setLastSavedAt]   = useState(null);
+  const [isOnline, setIsOnline]         = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [hasPendingSync, setHasPendingSync] = useState(false);
+  const [syncingOffline, setSyncingOffline] = useState(false);
   const [activeSheetPage, setActiveSheetPage] = useState('ALL');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [sheetDropdownOpen, setSheetDropdownOpen] = useState(false);
@@ -160,8 +176,11 @@ export default function MeasurementSheet() {
           ? rawData.areas
           : [createEmptyArea()],
         engineerQueries: Array.isArray(rawData.engineerQueries) ? rawData.engineerQueries : [],
-        clientApproval: rawData.clientApproval || null
+        clientApproval: rawData.clientApproval || null,
+        boqTargets: rawData.boqTargets || {},
       };
+      // Cache clean snapshot to IndexedDB for basement offline usage
+      cacheProjectOffline(projectId, proj, safeData);
 
       // ── Local Storage Safety Net: Check for newer local backup ──
       let finalData = safeData;
@@ -222,6 +241,14 @@ export default function MeasurementSheet() {
         } catch {}
       }
 
+      // Check IndexedDB pending offline queue too
+      const idbPending = await getPendingOfflineSave(projectId);
+      if (idbPending?.data && (!finalData?.areas || (idbPending.queuedAt || 0) > (proj?.updatedAt ? new Date(proj.updatedAt).getTime() : 0))) {
+        finalData = { ...finalData, ...idbPending.data };
+        setHasPendingSync(true);
+        isDirtyRef.current = true;
+      }
+
       setProjectData(finalData);
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       if (proj?.updatedAt) setLastSavedAt(new Date(proj.updatedAt));
@@ -235,7 +262,19 @@ export default function MeasurementSheet() {
         logout();
         navigate('/login');
       } else {
-        setFetchError(msg || 'Failed to connect to server');
+        // Offline / Network error fallback: try loading cached project from IndexedDB
+        const cached = await getCachedProjectOffline(projectId);
+        const pending = await getPendingOfflineSave(projectId);
+        const offlineData = pending?.data || cached?.data;
+        if (offlineData) {
+          setProject(cached?.projectDoc || { _id: projectId, name: offlineData?.header?.projectName || 'OFFLINE SHEET', ownerUsername: session?.username });
+          setProjectData(offlineData);
+          setEditUnlocked(true);
+          if (pending) setHasPendingSync(true);
+          showToast('OFFLINE MODE: LOADED FROM DEVICE CACHE');
+        } else {
+          setFetchError(msg || 'Failed to connect to server');
+        }
       }
     } finally {
       setPageLoading(false);
@@ -363,6 +402,40 @@ export default function MeasurementSheet() {
     };
   }, [projectId]);
 
+  // ── Online / Offline & IndexedDB Auto-Sync Listener ──
+  const handleSyncOfflineNow = useCallback(async () => {
+    if (syncingOffline) return;
+    try {
+      setSyncingOffline(true);
+      const { synced, remaining } = await flushOfflineSyncQueue(saveProject);
+      if (synced > 0) {
+        setHasPendingSync(remaining > 0);
+        setLastSavedAt(new Date());
+        isDirtyRef.current = false;
+        showToast(`SYNCED ${synced} OFFLINE UPDATE(S) TO CLOUD`);
+      }
+    } catch { /* ignore */ } finally {
+      setSyncingOffline(false);
+    }
+  }, [syncingOffline]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOnline(true);
+      handleSyncOfflineNow();
+    };
+    const onOffline = () => {
+      setIsOnline(false);
+      showToast('OFFLINE BASEMENT MODE ACTIVE — SAVES QUEUED LOCALLY');
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [handleSyncOfflineNow]);
+
   // Auto-save every 2.5 seconds if changes were detected
   useEffect(() => {
     if (readOnly || !projectId) return;
@@ -371,8 +444,17 @@ export default function MeasurementSheet() {
       if (isDirtyRef.current && latestDataRef.current && !isSaving) {
         isDirtyRef.current = false;
         setIsSaving(true);
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          await enqueueOfflineSave(projectId, latestDataRef.current);
+          setHasPendingSync(true);
+          setIsSaving(false);
+          return;
+        }
         try {
           await saveProject(projectId, latestDataRef.current);
+          await clearPendingOfflineSave(projectId);
+          await cacheProjectOffline(projectId, null, latestDataRef.current);
+          setHasPendingSync(false);
           setLastSavedAt(new Date());
 
           // Broadcast to other open tabs of this project
@@ -382,7 +464,9 @@ export default function MeasurementSheet() {
             ch.close();
           } catch {}
         } catch {
-          // If save failed, re-mark dirty to retry on next tick
+          // Queue offline in IndexedDB and re-mark dirty
+          await enqueueOfflineSave(projectId, latestDataRef.current);
+          setHasPendingSync(true);
           isDirtyRef.current = true;
         } finally {
           setIsSaving(false);
@@ -390,10 +474,10 @@ export default function MeasurementSheet() {
       }
     }, 2500);
 
-    // Save on beforeunload synchronously to localStorage + keepalive fetch
+    // Save on beforeunload synchronously to localStorage + IndexedDB + keepalive fetch
     const handleBeforeUnload = () => {
       if (isDirtyRef.current && latestDataRef.current) {
-        // 1. Synchronous localStorage write
+        enqueueOfflineSave(projectId, latestDataRef.current);
         try {
           localStorage.setItem(`mts_local_backup_${projectId}`, JSON.stringify({
             projectId,
@@ -405,7 +489,7 @@ export default function MeasurementSheet() {
 
         // 2. Keepalive fetch (browser guarantees completion even after page unloads)
         try {
-          const token = localStorage.getItem('mts_token') || localStorage.getItem('token');
+          const token = getSession()?.token || null;
           fetch(`${BASE_URL}/projects/${projectId}`, {
             method: 'PUT',
             headers: {
@@ -432,13 +516,25 @@ export default function MeasurementSheet() {
     setIsSaving(true);
     isDirtyRef.current = false;
     const toSave = latestDataRef.current || projectData;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      await enqueueOfflineSave(projectId, toSave);
+      setHasPendingSync(true);
+      setIsSaving(false);
+      showToast('SAVED OFFLINE TO DEVICE QUEUE');
+      return;
+    }
     try {
       await saveProject(projectId, toSave);
+      await clearPendingOfflineSave(projectId);
+      await cacheProjectOffline(projectId, null, toSave);
+      setHasPendingSync(false);
       setLastSavedAt(new Date());
       showToast('PROJECT SAVED TO CLOUD');
     } catch (err) {
+      await enqueueOfflineSave(projectId, toSave);
+      setHasPendingSync(true);
       isDirtyRef.current = true;
-      showToast('SAVE FAILED: ' + (err.message || 'SERVER ERROR'));
+      showToast('SAVED OFFLINE (WILL AUTO-SYNC): ' + (err.message || 'NETWORK OFFLINE'));
     } finally {
       setIsSaving(false);
     }
@@ -738,6 +834,39 @@ export default function MeasurementSheet() {
     showToast('RA BILLING PARAMETERS SAVED TO PROJECT');
   };
 
+  const handleUpdateBoqTarget = (boqKey, targetQty) => {
+    if (!projectData) return;
+    setAndSave(prev => ({
+      ...prev,
+      boqTargets: {
+        ...(prev.boqTargets || {}),
+        [boqKey]: targetQty
+      }
+    }));
+    showToast('QUOTED BOQ TARGET UPDATED');
+  };
+
+  const handleImportAreas = (importedAreas, sourceLabel) => {
+    if (!Array.isArray(importedAreas) || importedAreas.length === 0) return;
+    setAndSave(prev => ({
+      ...prev,
+      areas: [...(prev.areas || []), ...importedAreas]
+    }));
+    setActiveSection('measurements');
+    showToast(`IMPORTED ${importedAreas.length} AREA(S) FROM ${sourceLabel?.toUpperCase() || 'FILE'}`);
+  };
+
+  const handleJumpToArea = (areaId) => {
+    setActiveSection('measurements');
+    setActiveSheetPage('ALL');
+    setTimeout(() => {
+      const el = document.getElementById(`area-block-${areaId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 120);
+  };
+
   const handleSaveClientApproval = async (approvalData) => {
     if (!projectData) return;
     const updated = {
@@ -912,7 +1041,7 @@ export default function MeasurementSheet() {
   const handleExportExcel = async () => {
     try {
       showToast('EXPORTING EXCEL (.XLSX)...');
-      const exportResult = exportToExcel(projectData, projectData.settings?.billingMode);
+      const exportResult = await exportToExcel(projectData, projectData.settings?.billingMode);
 
       // Auto-save generated workbook to user dashboard in database
       if (exportResult && exportResult.base64) {
@@ -1008,6 +1137,28 @@ export default function MeasurementSheet() {
 
       {/* Top nav bar merged into Header component */}
 
+      {/* OFFLINE / PENDING SYNC BANNER */}
+      {(!isOnline || hasPendingSync) && (
+        <div className={`py-1.5 px-4 d-flex align-items-center justify-content-between no-print ${!isOnline ? 'bg-dark text-warning' : 'bg-info-subtle text-dark border-bottom'}`} style={{ fontSize: '12px' }}>
+          <div className="fw-bold text-uppercase d-flex align-items-center gap-2">
+            <i className={`bi ${!isOnline ? 'bi-wifi-off text-warning' : 'bi-cloud-arrow-up-fill text-primary'}`} />
+            {!isOnline
+              ? 'OFFLINE BASEMENT MODE — MEASUREMENTS ARE SAVED LOCALLY IN DEVICE INDEXEDDB'
+              : 'PENDING OFFLINE CHANGES READY TO SYNC TO CLOUD'}
+          </div>
+          {isOnline && hasPendingSync && (
+            <button
+              type="button"
+              className="btn btn-primary btn-xs fw-bold text-uppercase px-3"
+              onClick={handleSyncOfflineNow}
+              disabled={syncingOffline}
+            >
+              {syncingOffline ? 'SYNCING...' : 'SYNC NOW'}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* READ-ONLY BANNER */}
       {readOnly && !isOwn && (
         <div className="bg-warning text-dark py-2 px-4 d-flex align-items-center justify-content-between no-print">
@@ -1085,23 +1236,25 @@ export default function MeasurementSheet() {
         onLogout={() => { logout(); navigate('/login'); }}
       />
       {isPrintView ? (
-        <PrintSheetView
-          projectData={projectData}
-          projectId={projectId}
-          billingMode={projectData.settings?.billingMode}
-          currencySymbol={projectData.settings?.currencySymbol}
-          onClose={() => setIsPrintView(false)}
-          initialViewMode={printInitialMode}
-          onUpdateTaxPercent={(newTax) => {
-            setAndSave(prev => ({
-              ...prev,
-              settings: {
-                ...prev.settings,
-                taxPercent: newTax
-              }
-            }));
-          }}
-        />
+        <Suspense fallback={<AppLoader />}>
+          <PrintSheetView
+            projectData={projectData}
+            projectId={projectId}
+            billingMode={projectData.settings?.billingMode}
+            currencySymbol={projectData.settings?.currencySymbol}
+            onClose={() => setIsPrintView(false)}
+            initialViewMode={printInitialMode}
+            onUpdateTaxPercent={(newTax) => {
+              setAndSave(prev => ({
+                ...prev,
+                settings: {
+                  ...prev.settings,
+                  taxPercent: newTax
+                }
+              }));
+            }}
+          />
+        </Suspense>
       ) : (
         <main className="container-fluid flex-grow-1 px-2 px-md-3 pt-2">
 
@@ -1419,8 +1572,30 @@ export default function MeasurementSheet() {
                     )}
                   </div>
 
-                  {/* Right Cluster: Overview Scope Badges */}
-                  <div className="d-flex align-items-center gap-1.5 ms-auto">
+                  {/* Right Cluster: AI Audit, Import Button & Overview Scope Badges */}
+                  <div className="d-flex align-items-center gap-1.5 ms-auto flex-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-warning text-dark d-flex align-items-center gap-1 px-2.5 fw-bold"
+                      style={{ height: '30px', borderRadius: '7px', fontSize: '11px' }}
+                      onClick={() => setShowAiAudit(true)}
+                      title="Run Gemini AI Measurement Audit (typos, missing deductions, rate outliers)"
+                    >
+                      <i className="bi bi-shield-check text-primary" />
+                      <span>AI Audit</span>
+                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-dark d-flex align-items-center gap-1 px-2.5 fw-bold"
+                        style={{ height: '30px', borderRadius: '7px', fontSize: '11px' }}
+                        onClick={() => setShowImporterModal(true)}
+                        title="Import Excel Sheet (.xlsx) or Extract Dimensions from Architectural Plan via Gemini AI"
+                      >
+                        <i className="bi bi-file-earmark-arrow-up text-primary" />
+                        <span>Import Excel / AI Plan</span>
+                      </button>
+                    )}
                     <span className="badge bg-light text-secondary border px-2 py-1.5 extra-small d-inline-flex align-items-center gap-1">
                       <i className="bi bi-layers text-primary" />
                       <span>{projectData?.areas?.length || 0} Areas</span>
@@ -1754,20 +1929,24 @@ export default function MeasurementSheet() {
           {/* ══════════════════════════════════════════════════════════ */}
           {(activeSection === 'summary' || activeSection === 'all') && (
             <div className="summary-section-container mb-4">
-              <SummaryDashboard
-                grandTotals={grandTotals}
-                billingMode={projectData.settings?.billingMode}
-                currencySymbol={projectData.settings?.currencySymbol}
-                projectData={projectData}
-                onUpdateCategoryRate={handleUpdateCategoryRate}
-                onOpenRateMaster={() => setShowRateMaster(true)}
-                onOpenSummaryPrint={() => {
-                  setPrintInitialMode('summary');
-                  setIsPrintView(true);
-                }}
-                onOpenGstInvoice={() => setShowGstInvoice(true)}
-                onUpdateRaBilling={handleUpdateRaBilling}
-              />
+              <Suspense fallback={<AppLoader />}>
+                <SummaryDashboard
+                  grandTotals={grandTotals}
+                  billingMode={projectData.settings?.billingMode}
+                  currencySymbol={projectData.settings?.currencySymbol}
+                  projectData={projectData}
+                  onUpdateCategoryRate={handleUpdateCategoryRate}
+                  onOpenRateMaster={() => setShowRateMaster(true)}
+                  onOpenSummaryPrint={() => {
+                    setPrintInitialMode('summary');
+                    setIsPrintView(true);
+                  }}
+                  onOpenGstInvoice={() => setShowGstInvoice(true)}
+                  onUpdateRaBilling={handleUpdateRaBilling}
+                  onUpdateBoqTarget={readOnly ? null : handleUpdateBoqTarget}
+                  onOpenAiAudit={() => setShowAiAudit(true)}
+                />
+              </Suspense>
             </div>
           )}
         </main>
@@ -1841,93 +2020,123 @@ export default function MeasurementSheet() {
         </div>
       )}
 
-      {/* Quick Measure Field Mode Modal */}
-      <QuickMeasureModal
-        show={showQuickMeasure}
-        onClose={() => setShowQuickMeasure(false)}
-        projectData={projectData}
-        onUpdateProjectData={setAndSave}
-        projectName={projectData?.header?.projectName || project?.name}
-        onOpenPrintView={() => { setShowQuickMeasure(false); setIsPrintView(true); }}
-      />
+      {/* Lazy-Loaded Modals (mounted only when opened) */}
+      <Suspense fallback={null}>
+        {showQuickMeasure && (
+          <QuickMeasureModal
+            show={showQuickMeasure}
+            onClose={() => setShowQuickMeasure(false)}
+            projectData={projectData}
+            onUpdateProjectData={setAndSave}
+            projectName={projectData?.header?.projectName || project?.name}
+            onOpenPrintView={() => { setShowQuickMeasure(false); setIsPrintView(true); }}
+          />
+        )}
 
-      {/* Rate Master Library Modal */}
-      <RateMasterModal
-        show={showRateMaster}
-        onClose={() => setShowRateMaster(false)}
-        currencySymbol={projectData?.settings?.currencySymbol || '₹'}
-        onApplyRates={handleApplyRates}
-      />
+        {showRateMaster && (
+          <RateMasterModal
+            show={showRateMaster}
+            onClose={() => setShowRateMaster(false)}
+            currencySymbol={projectData?.settings?.currencySymbol || '₹'}
+            onApplyRates={handleApplyRates}
+          />
+        )}
 
-      {/* Client Approval & Sign-Off Modal */}
-      <ClientApprovalModal
-        show={showClientApproval}
-        onClose={() => setShowClientApproval(false)}
-        approvalData={projectData?.clientApproval}
-        projectId={projectId || 'default'}
-        projectData={projectData}
-        onSaveApproval={handleSaveClientApproval}
-        onRevokeApproval={handleRevokeClientApproval}
-        onUpdatePin={handleUpdateSignPortalPin}
-      />
+        {showClientApproval && (
+          <ClientApprovalModal
+            show={showClientApproval}
+            onClose={() => setShowClientApproval(false)}
+            approvalData={projectData?.clientApproval}
+            projectId={projectId || 'default'}
+            projectData={projectData}
+            onSaveApproval={handleSaveClientApproval}
+            onRevokeApproval={handleRevokeClientApproval}
+            onUpdatePin={handleUpdateSignPortalPin}
+          />
+        )}
 
-      {/* Site Engineer Review & Query Modal */}
-      <SiteEngineerReviewModal
-        show={showEngineerReview}
-        onClose={() => setShowEngineerReview(false)}
-        projectId={projectId || 'default'}
-        projectData={projectData}
-        onCommitQuery={handleCommitEngineerQuery}
-        onRejectQuery={handleRejectEngineerQuery}
-        onRefresh={fetchEngineerQueries}
-        onUpdateEngineerPin={handleUpdateEngineerPin}
-      />
+        {showEngineerReview && (
+          <SiteEngineerReviewModal
+            show={showEngineerReview}
+            onClose={() => setShowEngineerReview(false)}
+            projectId={projectId || 'default'}
+            projectData={projectData}
+            onCommitQuery={handleCommitEngineerQuery}
+            onRejectQuery={handleRejectEngineerQuery}
+            onRefresh={fetchEngineerQueries}
+            onUpdateEngineerPin={handleUpdateEngineerPin}
+          />
+        )}
 
-      {/* Standalone Executive Summary / Abstract Print Modal */}
-      <SummaryPrintModal
-        show={showSummaryPrint}
-        onClose={() => setShowSummaryPrint(false)}
-        projectData={projectData}
-        grandTotals={grandTotals}
-        billingMode={projectData?.settings?.billingMode}
-        currencySymbol={projectData?.settings?.currencySymbol || '₹'}
-        raBilling={projectData?.raBilling || projectData?.data?.raBilling}
-      />
+        {showSummaryPrint && (
+          <SummaryPrintModal
+            show={showSummaryPrint}
+            onClose={() => setShowSummaryPrint(false)}
+            projectData={projectData}
+            grandTotals={grandTotals}
+            billingMode={projectData?.settings?.billingMode}
+            currencySymbol={projectData?.settings?.currencySymbol || '₹'}
+            raBilling={projectData?.raBilling || projectData?.data?.raBilling}
+          />
+        )}
 
-      {/* Official GST Tax Invoice Modal */}
-      <GstInvoiceModal
-        show={showGstInvoice}
-        onClose={() => setShowGstInvoice(false)}
-        projectData={projectData}
-        grandTotals={grandTotals}
-        currencySymbol={projectData?.settings?.currencySymbol || '₹'}
-      />
+        {showGstInvoice && (
+          <GstInvoiceModal
+            show={showGstInvoice}
+            onClose={() => setShowGstInvoice(false)}
+            projectData={projectData}
+            grandTotals={grandTotals}
+            currencySymbol={projectData?.settings?.currencySymbol || '₹'}
+          />
+        )}
 
-      {/* Official Email Bill & Document Dispatch Modal */}
-      <MailDispatchModal
-        show={showMailModal}
-        onClose={() => setShowMailModal(false)}
-        projectId={projectId}
-        projectName={projectData?.header?.projectName || project?.name}
-        clientName={projectData?.header?.clientName || projectData?.clientApproval?.signerName || project?.clientName}
-        clientEmail={projectData?.header?.clientEmail || projectData?.clientApproval?.clientEmail || project?.clientEmail}
-        billAmount={grandTotals?.grandTotal || grandTotals?.raBillTotal || ''}
-        onSuccess={() => showToast('BILL DISPATCHED VIA EMAIL!')}
-      />
+        {showMailModal && (
+          <MailDispatchModal
+            show={showMailModal}
+            onClose={() => setShowMailModal(false)}
+            projectId={projectId}
+            projectName={projectData?.header?.projectName || project?.name}
+            clientName={projectData?.header?.clientName || projectData?.clientApproval?.signerName || project?.clientName}
+            clientEmail={projectData?.header?.clientEmail || projectData?.clientApproval?.clientEmail || project?.clientEmail}
+            billAmount={grandTotals?.grandTotal || grandTotals?.raBillTotal || ''}
+            onSuccess={() => showToast('BILL DISPATCHED VIA EMAIL!')}
+          />
+        )}
 
-      {/* Quick WhatsApp Bill Dispatch Modal */}
-      <WhatsAppShareModal
-        show={showWhatsAppModal}
-        onClose={() => setShowWhatsAppModal(false)}
-        projectId={projectId}
-        projectName={projectData?.header?.projectName || project?.name}
-        folderName={projectData?.header?.folderName || project?.folderName || ''}
-        clientName={projectData?.header?.clientName || projectData?.clientApproval?.signerName || project?.clientName}
-        location={projectData?.header?.location || projectData?.header?.siteAddress || project?.location}
-        billNumber={projectData?.raBilling?.raBillNumber || 'Final Abstract'}
-        totalAmount={grandTotals?.grandTotalPayable || grandTotals?.totalNetAmount || 0}
-        clientPhone={projectData?.header?.clientPhone || ''}
-      />
+        {showWhatsAppModal && (
+          <WhatsAppShareModal
+            show={showWhatsAppModal}
+            onClose={() => setShowWhatsAppModal(false)}
+            projectId={projectId}
+            projectName={projectData?.header?.projectName || project?.name}
+            folderName={projectData?.header?.folderName || project?.folderName || ''}
+            clientName={projectData?.header?.clientName || projectData?.clientApproval?.signerName || project?.clientName}
+            location={projectData?.header?.location || projectData?.header?.siteAddress || project?.location}
+            billNumber={projectData?.raBilling?.raBillNumber || 'Final Abstract'}
+            totalAmount={grandTotals?.grandTotalPayable || grandTotals?.totalNetAmount || 0}
+            clientPhone={projectData?.header?.clientPhone || ''}
+          />
+        )}
+
+        {showImporterModal && (
+          <SheetImporterModal
+            show={showImporterModal}
+            onClose={() => setShowImporterModal(false)}
+            onImportAreas={handleImportAreas}
+          />
+        )}
+
+        {showAiAudit && (
+          <AiAuditModal
+            show={showAiAudit}
+            onClose={() => setShowAiAudit(false)}
+            projectName={projectData?.header?.projectName || project?.name}
+            billingMode={Boolean(projectData?.settings?.billingMode)}
+            areas={projectData?.areas || []}
+            onJumpToArea={handleJumpToArea}
+          />
+        )}
+      </Suspense>
 
       {/* ── MOBILE FLOATING ACTION DOCK (Visible on Mobile Screens) ── */}
       {!isPrintView && (

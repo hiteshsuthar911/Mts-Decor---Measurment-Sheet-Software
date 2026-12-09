@@ -22,7 +22,7 @@ import {
 } from '../utils/storage';
 import ExcelViewerModal from '../components/ExcelViewerModal';
 import CivilLabourRatesManager from '../components/CivilLabourRatesManager';
-import LicenseManagerPanel from '../components/LicenseManagerPanel';
+import MtsCompanyProfilePanel from '../components/MtsCompanyProfilePanel';
 
 export default function AdminPanel() {
   const navigate = useNavigate();
@@ -190,9 +190,9 @@ export default function AdminPanel() {
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
   const navItems = [
-    { key: 'dashboard',    label: 'DASHBOARD',            icon: 'bi-speedometer2' },
-    { key: 'licenses',     label: 'LICENSE KEYS',         icon: 'bi-shield-lock-fill', badge: 'PORTAL' },
-    { key: 'labour-rates', label: 'CIVIL LABOUR RATES',   icon: 'bi-hammer', badge: '68 RATES' },
+    { key: 'dashboard',       label: 'DASHBOARD',            icon: 'bi-speedometer2' },
+    { key: 'company-profile', label: 'MTS DECOR PROFILE',    icon: 'bi-building-fill-gear', badge: 'GST & BANK' },
+    { key: 'labour-rates',    label: 'CIVIL LABOUR RATES',   icon: 'bi-hammer', badge: '68 RATES' },
     { key: 'projects',     label: 'ALL PROJECTS',         icon: 'bi-folder2-open' },
     { key: 'excel',        label: 'EXCEL SPREADSHEETS',   icon: 'bi-file-earmark-excel-fill' },
     { key: 'users',        label: 'USER MANAGEMENT',      icon: 'bi-people-fill'  },
@@ -476,10 +476,6 @@ export default function AdminPanel() {
               <span className="d-none d-sm-inline">PROJECTS</span>
             </Link>
 
-            <Link to="/enterprise-blueprint" className="btn btn-outline-info btn-sm extra-small fw-bold text-uppercase d-flex align-items-center gap-1" title="B2B SaaS Architecture, Pricing & Calculator">
-              <i className="bi bi-calculator"></i>
-              <span className="d-none d-md-inline">B2B BLUEPRINT &amp; PRICING</span>
-            </Link>
             <Link to="/profile" className="btn btn-outline-warning btn-sm extra-small fw-bold text-uppercase d-flex align-items-center gap-1" title="My Profile">
               <i className="bi bi-person-circle"></i>
               <span className="d-none d-sm-inline">MY PROFILE</span>
@@ -640,9 +636,9 @@ export default function AdminPanel() {
           </div>
         )}
 
-        {/* ── LICENSE MANAGEMENT & GENERATOR PORTAL ── */}
-        {activeSection === 'licenses' && (
-          <LicenseManagerPanel showToast={showToast} />
+        {/* ── MTS DECOR MASTER PROFILE ── */}
+        {activeSection === 'company-profile' && (
+          <MtsCompanyProfilePanel showToast={showToast} />
         )}
 
         {/* ── 2. ALL PROJECTS ── */}

@@ -4,6 +4,65 @@ const Company = require('../models/Company');
 const User = require('../models/User');
 const Project = require('../models/Project');
 const ExcelFile = require('../models/ExcelFile');
+const { serializeCompanyProfile } = require('../utils/companySerializer');
+
+// GET /api/companies/mts-decor/profile — Authenticated MTS Decor company profile
+router.get('/mts-decor/profile', auth, async (req, res) => {
+  try {
+    let company = await Company.findOne({ slug: 'mts-decor' });
+    if (!company) {
+      company = await Company.create({
+        name: 'MTS DECOR',
+        slug: 'mts-decor',
+        logo: '/mtsdecor.png',
+        tagline: 'Civil & Interior Turnkey Contracting Specialist',
+        sacCode: '9954',
+        ownerName: 'HITESH SUTHAR',
+        active: true,
+      });
+    }
+    res.json(serializeCompanyProfile(company));
+  } catch (err) {
+    console.error('GET MTS PROFILE ERROR:', err);
+    res.status(500).json({ message: 'FAILED TO FETCH COMPANY PROFILE' });
+  }
+});
+
+// PUT /api/companies/mts-decor/profile — Admin updates MTS Decor GSTIN, Bank, Address & Signature
+router.put('/mts-decor/profile', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'ADMIN ACCESS REQUIRED' });
+    }
+    let company = await Company.findOne({ slug: 'mts-decor' });
+    if (!company) {
+      company = await Company.create({ name: 'MTS DECOR', slug: 'mts-decor', active: true });
+    }
+
+    const allowedFields = [
+      'name', 'tagline', 'address', 'phone', 'email',
+      'gstin', 'panNumber', 'sacCode',
+      'bankName', 'accountNo', 'ifscCode', 'branch',
+      'signatureDataUrl', 'ownerName', 'logo',
+    ];
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        company[field] = String(req.body[field] ?? '');
+      }
+    }
+    if (typeof req.body.geminiApiKey === 'string' && req.body.geminiApiKey.trim()) {
+      company.geminiApiKey = req.body.geminiApiKey.trim();
+    } else if (req.body.clearGeminiApiKey === true) {
+      company.geminiApiKey = '';
+    }
+
+    await company.save();
+    res.json({ success: true, profile: serializeCompanyProfile(company) });
+  } catch (err) {
+    console.error('UPDATE MTS PROFILE ERROR:', err);
+    res.status(500).json({ message: 'FAILED TO UPDATE COMPANY PROFILE' });
+  }
+});
 
 // GET /api/companies/portal/:slug — Public portal branding info
 router.get('/portal/:slug', async (req, res) => {
@@ -13,19 +72,7 @@ router.get('/portal/:slug', async (req, res) => {
     if (!company) {
       return res.status(404).json({ message: 'COMPANY PORTAL NOT FOUND' });
     }
-    res.json({
-      id: company._id,
-      name: company.name,
-      slug: company.slug,
-      logo: company.logo,
-      tagline: company.tagline,
-      address: company.address,
-      phone: company.phone,
-      email: company.email,
-      gstin: company.gstin,
-      subscriptionStatus: company.subscriptionStatus,
-      plan: company.plan,
-    });
+    res.json(serializeCompanyProfile(company));
   } catch (err) {
     console.error('GET PORTAL ERROR:', err);
     res.status(500).json({ message: 'SERVER ERROR' });

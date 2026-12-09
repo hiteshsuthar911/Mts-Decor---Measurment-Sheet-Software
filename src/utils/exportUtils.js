@@ -1,7 +1,7 @@
-import * as XLSX from 'xlsx';
 import { calculateLineItemTotal, calculateLineItemAmount, calculateAreaTotals, calculateProjectGrandTotals } from './calculations';
 
-export function exportToExcel(projectData, billingMode = false, options = {}) {
+export async function exportToExcel(projectData, billingMode = false, options = {}) {
+  const XLSX = await import('xlsx');
   const { header, areas } = projectData;
   const grandTotals = calculateProjectGrandTotals(areas, billingMode, projectData.settings?.taxPercent || 0);
 

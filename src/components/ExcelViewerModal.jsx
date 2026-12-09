@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import * as XLSX from 'xlsx';
 import { getExcelFile, downloadExcelFromBase64 } from '../utils/storage';
 
 export default function ExcelViewerModal({ fileId, initialFile, onClose }) {
@@ -28,6 +27,7 @@ export default function ExcelViewerModal({ fileId, initialFile, onClose }) {
         if (isMounted) {
           // If sheetsData isn't present or empty, parse from fileBase64
           if ((!data.sheetsData || data.sheetsData.length === 0) && data.fileBase64) {
+            const XLSX = await import('xlsx');
             const wb = XLSX.read(data.fileBase64, { type: 'base64' });
             data.sheetsData = wb.SheetNames.map(name => ({
               sheetName: name,
@@ -87,11 +87,12 @@ export default function ExcelViewerModal({ fileId, initialFile, onClose }) {
     return letter;
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (!fileData) return;
     if (fileData.fileBase64) {
       downloadExcelFromBase64(fileData.fileName, fileData.fileBase64);
     } else if (sheets.length > 0) {
+      const XLSX = await import('xlsx');
       // Re-synthesize workbook
       const wb = XLSX.utils.book_new();
       sheets.forEach(s => {

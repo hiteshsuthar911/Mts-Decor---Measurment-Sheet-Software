@@ -1,6 +1,3 @@
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
-
 /**
  * Generate multi-page PDF base64 from an array of DOM elements (e.g. .contractor-sheet-page).
  * 
@@ -12,6 +9,11 @@ export async function generatePdfBase64FromPages(pageElements, onProgress) {
   if (!pageElements || pageElements.length === 0) {
     throw new Error('NO PAGES FOUND TO GENERATE PDF');
   }
+
+  const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
+    import('jspdf'),
+    import('html2canvas'),
+  ]);
 
   const pdf = new jsPDF({
     orientation: 'portrait',

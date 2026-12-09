@@ -1,0 +1,55 @@
+---
+const rateChips = [
+  { label: '800x1600 Tiles', value: '₹ 97 / SFT' },
+  { label: 'Italian Marble', value: '₹ 160 / SFT' },
+  { label: 'Stone Sill', value: '₹ 115 / RFT' },
+  { label: 'Basin Platform', value: '₹ 1,350 / RFT' },
+  { label: 'Plumbing Hole', value: '₹ 50 / NOS' },
+];
+---
+
+<section class="section" style="padding-top: 0;">
+  <div class="container">
+    <div class="bento-grid">
+      <div class="bento-card bento-col-8" id="rate-master">
+        <div class="bento-tag">Market Benchmark</div>
+        <h3 class="bento-title">Integrated Mumbai Labour Rate Master</h3>
+        <p class="bento-desc">
+          Preloaded with 30+ turnkey contracting labour rates for 800x1600 tiling, Italian marble, dado, stone sills, water-proofing, and gypsum. Edit unit rates in one place to update all sheet calculations automatically.
+        </p>
+        <div class="bento-visual-rate">
+          {rateChips.map((chip) => (
+            <div class="rate-chip">
+              <div class="rate-chip-label">{chip.label}</div>
+              <div class="rate-chip-val">{chip.value}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div class="bento-card bento-col-4">
+        <div class="bento-tag">Security &amp; Authenticity</div>
+        <h3 class="bento-title">QR Site Verification</h3>
+        <p class="bento-desc">
+          Every generated A4 measurement sheet carries a dynamic cryptographic QR code. Architects and site engineers scan the sheet on-site to verify authentic tamper-proof records.
+        </p>
+      </div>
+
+      <div class="bento-card bento-col-4">
+        <div class="bento-tag">Instant Delivery</div>
+        <h3 class="bento-title">WhatsApp &amp; PDF Dispatch</h3>
+        <p class="bento-desc">
+          Generate client-facing WhatsApp payment summaries and export official multi-page A4 PDF measurement books with 1 click.
+        </p>
+      </div>
+
+      <div class="bento-card bento-col-8">
+        <div class="bento-tag">High Speed Architecture</div>
+        <h3 class="bento-title">70+ Page Virtualized Performance</h3>
+        <p class="bento-desc">
+          Engineered for large multi-storey tower developments with 600+ line items. Virtualized rendering and debounced background saves deliver lag-free 60 FPS typing without browser freezes.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>

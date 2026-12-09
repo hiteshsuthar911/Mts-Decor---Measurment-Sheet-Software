@@ -5,6 +5,7 @@ import MobileLineItemCard from './MobileLineItemCard';
 import InBetweenPasteRow from './InBetweenPasteRow';
 import { calculateAreaTotals, formatNumber, formatCurrency } from '../utils/calculations';
 import { createEmptyItem } from '../data/sampleData';
+import { compressSitePhoto } from '../utils/imageCompress';
 import MultiFloorReplicateModal, { parseFloorNumber, formatFloorName } from './MultiFloorReplicateModal';
 
 // Module-level caches to avoid hundreds of synchronous localStorage reads on mount/re-renders
@@ -50,6 +51,8 @@ function AreaBlock({
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [showReplicateModal, setShowReplicateModal] = useState(false);
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
+  const [previewPhoto, setPreviewPhoto] = useState(null);
   const [selectedItemIds, setSelectedItemIds] = useState([]);
   const [highlightedItemIds, setHighlightedItemIds] = useState([]);
   const [mobileLayout, setMobileLayout] = useState(() => {
@@ -144,6 +147,43 @@ function AreaBlock({
   };
 
   const totals = calculateAreaTotals(area);
+
+  const handleAttachPhoto = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || readOnly) return;
+    const existingPhotos = Array.isArray(area.photos) ? area.photos : [];
+    if (existingPhotos.length >= 3) {
+      alert('Maximum 3 site proof photos allowed per area.');
+      return;
+    }
+    try {
+      setCompressingPhoto(true);
+      const { dataUrl, approxKB } = await compressSitePhoto(file);
+      const photoObj = {
+        id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        dataUrl,
+        caption: area.room || area.parentCategory || 'Site Proof',
+        capturedAt: new Date().toISOString(),
+        sizeKB: approxKB,
+      };
+      onChangeArea(area.id, { ...area, photos: [...existingPhotos, photoObj] });
+    } catch (err) {
+      alert(err.message || 'Failed to compress site photo.');
+    } finally {
+      setCompressingPhoto(false);
+    }
+  };
+
+  const handleUpdatePhotoCaption = (photoId, caption) => {
+    const updated = (area.photos || []).map(p => (p.id === photoId ? { ...p, caption } : p));
+    onChangeArea(area.id, { ...area, photos: updated });
+  };
+
+  const handleDeletePhoto = (photoId) => {
+    const updated = (area.photos || []).filter(p => p.id !== photoId);
+    onChangeArea(area.id, { ...area, photos: updated });
+  };
 
   const handleFieldChange = (field, value) => {
     const updated = { ...area, [field]: value };
@@ -378,7 +418,7 @@ function AreaBlock({
   const colSpan = billingMode ? 11 : 9;
 
   return (
-    <div className="ent-area-block">
+    <div id={`area-block-${area.id}`} className="ent-area-block">
 
       {/* ─── Compact Enterprise Area Header Bar ─────────── */}
       {/* ─── Enterprise Area Header Bar ─────────── */}
@@ -974,6 +1014,25 @@ function AreaBlock({
                   <span>+ {nextFloorInfo.nextFloorName}</span>
                 </button>
               )}
+
+              {!readOnly && (area.photos?.length || 0) < 3 && (
+                <label
+                  className="ent-add-btn ent-add-btn--ghost mb-0"
+                  style={{ cursor: 'pointer' }}
+                  title="Attach compressed site photo proof (max 3 per area)"
+                >
+                  <i className="bi bi-camera-fill text-primary" />
+                  <span>{compressingPhoto ? 'Compressing...' : `Photo (${area.photos?.length || 0}/3)`}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="d-none"
+                    onChange={handleAttachPhoto}
+                    disabled={compressingPhoto}
+                  />
+                </label>
+              )}
             </div>
 
             {/* Subtotals */}
@@ -1003,7 +1062,68 @@ function AreaBlock({
               )}
             </div>
           </div>
+
+          {/* Site Photo Proof Strip */}
+          {Array.isArray(area.photos) && area.photos.length > 0 && (
+            <div className="px-3 py-2 border-top bg-light d-flex flex-wrap align-items-center gap-2">
+              <span className="extra-small fw-bold text-uppercase text-secondary me-1">
+                <i className="bi bi-camera-fill text-primary me-1" />Site Photos:
+              </span>
+              {area.photos.map((photo) => (
+                <div key={photo.id} className="d-flex align-items-center gap-2 bg-white border rounded p-1 shadow-xs" style={{ maxWidth: '240px' }}>
+                  <img
+                    src={photo.dataUrl}
+                    alt={photo.caption || 'Site Photo'}
+                    onClick={() => setPreviewPhoto(photo)}
+                    style={{ width: '44px', height: '44px', objectFit: 'cover', borderRadius: '4px', cursor: 'pointer' }}
+                    title="Click to enlarge"
+                  />
+                  <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm py-0 px-1 extra-small border-0 bg-light"
+                      value={photo.caption || ''}
+                      disabled={readOnly}
+                      placeholder="Photo caption..."
+                      onChange={(e) => handleUpdatePhotoCaption(photo.id, e.target.value)}
+                    />
+                    <div className="text-muted" style={{ fontSize: '9px' }}>
+                      {photo.capturedAt ? new Date(photo.capturedAt).toLocaleDateString('en-IN') : ''}
+                      {photo.sizeKB ? ` • ${photo.sizeKB} KB` : ''}
+                    </div>
+                  </div>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-link text-danger p-0 px-1"
+                      onClick={() => handleDeletePhoto(photo.id)}
+                      title="Remove site photo"
+                    >
+                      <i className="bi bi-x-lg" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </>
+      )}
+
+      {/* Photo Preview Lightbox */}
+      {previewPhoto && (
+        <div
+          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+          style={{ backgroundColor: 'rgba(0,0,0,0.82)', zIndex: 9999 }}
+          onClick={() => setPreviewPhoto(null)}
+        >
+          <div className="bg-white rounded-3 p-2 shadow-lg" style={{ maxWidth: '90vw', maxHeight: '90vh' }} onClick={(e) => e.stopPropagation()}>
+            <div className="d-flex justify-content-between align-items-center px-2 pb-1">
+              <span className="fw-bold small text-uppercase">{previewPhoto.caption || 'Site Photo Proof'}</span>
+              <button type="button" className="btn btn-sm btn-close" onClick={() => setPreviewPhoto(null)} />
+            </div>
+            <img src={previewPhoto.dataUrl} alt={previewPhoto.caption || 'Site Photo'} style={{ maxWidth: '85vw', maxHeight: '78vh', objectFit: 'contain' }} />
+          </div>
+        </div>
       )}
 
       {/* Multi-Floor Replicate Modal */}

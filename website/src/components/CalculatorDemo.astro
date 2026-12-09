@@ -1,0 +1,178 @@
+---
+---
+
+<section class="section" id="calculator">
+  <div class="container">
+    <div class="section-head">
+      <div class="subtle-badge">Real-Time Engine</div>
+      <h2 class="section-title">Test the Civil Calculation Engine</h2>
+      <p class="section-desc">
+        Adjust dimensions, unit rates, and GST below to see instant formula derivation and formal Indian amount in words.
+      </p>
+    </div>
+
+    <div class="demo-calculator">
+      <div class="calc-grid">
+        <div class="calc-field">
+          <label for="calc-unit">Measurement Unit:</label>
+          <select id="calc-unit">
+            <option value="SFT" selected>SFT — Square Feet (Area)</option>
+            <option value="RFT">RFT — Running Feet (Length)</option>
+            <option value="NOS">NOS — Number / Item Count</option>
+          </select>
+        </div>
+
+        <div class="calc-field">
+          <label for="calc-qty">Quantity / Repeat (Nos):</label>
+          <input type="number" id="calc-qty" value="1" min="1" step="1" />
+        </div>
+
+        <div class="calc-field">
+          <label for="calc-len">Length (Feet):</label>
+          <input type="number" id="calc-len" value="22.5" min="0" step="0.25" />
+        </div>
+
+        <div class="calc-field">
+          <label for="calc-ht">Height / Width (Feet):</label>
+          <input type="number" id="calc-ht" value="16.0" min="0" step="0.25" />
+        </div>
+
+        <div class="calc-field">
+          <label for="calc-rate">Unit Labour Rate (₹):</label>
+          <input type="number" id="calc-rate" value="97" min="0" step="1" />
+        </div>
+
+        <div class="calc-field">
+          <label for="calc-gst">GST / Tax Rate:</label>
+          <select id="calc-gst">
+            <option value="0" selected>0% (No GST / Nil)</option>
+            <option value="5">5% (Composite / Civil)</option>
+            <option value="12">12% (Standard Works)</option>
+            <option value="18">18% (Standard GST)</option>
+            <option value="28">28% (Luxury)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="calc-result-box">
+        <div>
+          <div class="calc-result-label">Computed Net Measurement</div>
+          <div class="mono" style="font-size: 20px; font-weight: 700; color: #fff; margin-top: 4px;">
+            <span id="out-qty">360.00</span> <span id="out-unit" style="color: var(--gold-glow);">SFT</span>
+          </div>
+          <div class="mono" style="font-size: 12px; color: var(--text-dim); margin-top: 6px;" id="out-words">
+            Rupees Thirty Four Thousand Nine Hundred Twenty Only
+          </div>
+        </div>
+
+        <div style="text-align: right;">
+          <div class="calc-result-label">Certified Bill Payable</div>
+          <div class="calc-result-num" id="out-net">₹ 34,920.00</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  function numberToIndianWords(amount: number): string {
+    const val = parseFloat(String(amount));
+    if (isNaN(val) || val <= 0) return 'Rupees Zero Only';
+
+    const rounded = Math.round((val + Number.EPSILON) * 100) / 100;
+    const rupees = Math.floor(rounded);
+    const paise = Math.round((rounded - rupees) * 100);
+
+    const units = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+    function convertGroup(n: number): string {
+      let str = '';
+      if (n >= 100) {
+        str += units[Math.floor(n / 100)] + ' Hundred ';
+        n %= 100;
+      }
+      if (n >= 20) {
+        str += tens[Math.floor(n / 10)] + ' ';
+        n %= 10;
+      }
+      if (n > 0) str += units[n] + ' ';
+      return str.trim();
+    }
+
+    function convertNum(n: number): string {
+      if (n === 0) return 'Zero';
+      let rem = n;
+      let res = '';
+
+      const cr = Math.floor(rem / 10000000);
+      if (cr > 0) { res += convertGroup(cr) + ' Crore '; rem %= 10000000; }
+
+      const lk = Math.floor(rem / 100000);
+      if (lk > 0) { res += convertGroup(lk) + ' Lakh '; rem %= 100000; }
+
+      const th = Math.floor(rem / 1000);
+      if (th > 0) { res += convertGroup(th) + ' Thousand '; rem %= 1000; }
+
+      if (rem > 0) { res += convertGroup(rem) + ' '; }
+      return res.trim();
+    }
+
+    let words = `Rupees ${convertNum(rupees)}`;
+    if (paise > 0) {
+      words += ` and Paise ${convertGroup(paise)}`;
+    }
+    return words + ' Only';
+  }
+
+  function initLiveCalculator() {
+    const unitSelect = document.getElementById('calc-unit') as HTMLSelectElement | null;
+    const qtyInput = document.getElementById('calc-qty') as HTMLInputElement | null;
+    const lenInput = document.getElementById('calc-len') as HTMLInputElement | null;
+    const htInput = document.getElementById('calc-ht') as HTMLInputElement | null;
+    const rateInput = document.getElementById('calc-rate') as HTMLInputElement | null;
+    const gstSelect = document.getElementById('calc-gst') as HTMLSelectElement | null;
+
+    const outQty = document.getElementById('out-qty');
+    const outUnit = document.getElementById('out-unit');
+    const outNet = document.getElementById('out-net');
+    const outWords = document.getElementById('out-words');
+
+    if (!unitSelect || !qtyInput || !lenInput || !htInput || !rateInput || !gstSelect) return;
+
+    function recalculate() {
+      const unit = unitSelect!.value || 'SFT';
+      const qty = Math.max(0, parseFloat(qtyInput!.value) || 0);
+      const len = Math.max(0, parseFloat(lenInput!.value) || 0);
+      const ht = Math.max(0, parseFloat(htInput!.value) || 0);
+      const rate = Math.max(0, parseFloat(rateInput!.value) || 0);
+      const gst = Math.max(0, parseFloat(gstSelect!.value) || 0);
+
+      let calculatedQty = 0;
+      if (unit === 'SFT') {
+        calculatedQty = qty * len * ht;
+      } else if (unit === 'RFT') {
+        calculatedQty = qty * len;
+      } else {
+        calculatedQty = qty;
+      }
+
+      const subtotal = calculatedQty * rate;
+      const gstAmount = (subtotal * gst) / 100;
+      const grandTotal = subtotal + gstAmount;
+
+      if (outQty) outQty.textContent = calculatedQty.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (outUnit) outUnit.textContent = unit;
+      if (outNet) outNet.textContent = '₹ ' + grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (outWords) outWords.textContent = numberToIndianWords(grandTotal);
+    }
+
+    [unitSelect, qtyInput, lenInput, htInput, rateInput, gstSelect].forEach((el) => {
+      el.addEventListener('input', recalculate);
+    });
+
+    recalculate();
+  }
+
+  document.addEventListener('DOMContentLoaded', initLiveCalculator);
+</script>
