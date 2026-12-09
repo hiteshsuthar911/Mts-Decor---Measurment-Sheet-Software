@@ -2,7 +2,9 @@ import React from 'react';
 import './AppLoader.css';
 
 export default function AppLoader({ text = 'LOADING...', subtext = '' }) {
-  const loaderSrc = `${import.meta.env.BASE_URL}loader.gif`;
+  const loaderSrc = (typeof window !== 'undefined' && window.location.protocol === 'file:')
+    ? './loader.gif'
+    : '/loader.gif';
 
   return (
     <div className="mts-loader-fullscreen" role="status" aria-live="polite">
