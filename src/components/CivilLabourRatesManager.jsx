@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import * as XLSX from 'xlsx';
+import { buildStructuredExportFileName, downloadCsvRows } from '../utils/exportFileName';
 import { CATEGORIZED_WORK_TYPES, WORK_CATEGORIES } from '../data/categories';
 import { 
   DEFAULT_CIVIL_LABOUR_RATES, 
@@ -228,7 +229,38 @@ export default function CivilLabourRatesManager({ companySlug = 'mts-decor' }) {
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Civil Labour Rates');
-    XLSX.writeFile(wb, `MTS_Decor_Civil_Labour_Rates_${rateDate.replace(/\//g, '-')}.xlsx`);
+    const fileName = buildStructuredExportFileName({
+      projectName: 'MTS_Decor',
+      documentType: 'Rate_List',
+      subType: 'Civil_Labour',
+      date: rateDate,
+      extension: 'xlsx'
+    });
+    XLSX.writeFile(wb, fileName);
+  };
+
+  // Export to CSV (.csv)
+  const handleExportCsv = () => {
+    const csvRows = [
+      ['SR.', 'PARTICULARS', 'UNITS', 'RATE (INR)', 'RATE DESCRIPTION', 'MAPPED WORK CATEGORY', 'TRADE GROUP'],
+      ...rates.map(r => [
+        r.sr,
+        r.particulars,
+        r.unit,
+        r.rate,
+        r.rateText || `${r.rate}/- per ${(r.unit || '').toLowerCase()}`,
+        r.workCategory || 'Unmapped',
+        r.group || 'General Civil'
+      ])
+    ];
+    const fileName = buildStructuredExportFileName({
+      projectName: 'MTS_Decor',
+      documentType: 'Rate_List',
+      subType: 'Civil_Labour',
+      date: rateDate,
+      extension: 'csv'
+    });
+    downloadCsvRows(csvRows, fileName);
   };
 
   // Print / PDF — opens a clean formatted rate sheet in a new window
@@ -250,7 +282,7 @@ export default function CivilLabourRatesManager({ companySlug = 'mts-decor' }) {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Civil Labour Rates — MTS DECOR</title>
+  <title>${buildStructuredExportFileName({ projectName: 'MTS_Decor', documentType: 'Rate_List', subType: 'Civil_Labour', date: rateDate, extension: 'pdf' }).replace(/\.pdf$/i, '')}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: Calibri, Arial, sans-serif; font-size: 11px; color: #111; background: #fff; }
@@ -360,6 +392,16 @@ export default function CivilLabourRatesManager({ companySlug = 'mts-decor' }) {
               >
                 <i className="bi bi-file-earmark-excel-fill text-success fs-6"></i>
                 <span>EXCEL</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-outline-info btn-sm fw-bold text-uppercase d-flex align-items-center gap-1.5 px-3 py-2 shadow-sm"
+                onClick={handleExportCsv}
+                title="Download full rate list as CSV"
+              >
+                <i className="bi bi-filetype-csv fs-6"></i>
+                <span>CSV</span>
               </button>
 
               <button

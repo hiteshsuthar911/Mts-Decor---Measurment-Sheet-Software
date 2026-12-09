@@ -1,0 +1,78 @@
+.mts-loader-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.mts-loader-gif-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 176px;
+  height: 176px;
+  border-radius: 22px;
+  background: var(--mts-surface, #ffffff);
+  border: 1px solid var(--mts-border, #e2e8f0);
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.14);
+  padding: 10px;
+}
+
+[data-theme="dark"] .mts-loader-gif-stage,
+[data-bs-theme="dark"] .mts-loader-gif-stage {
+  background: #1e2533;
+  border-color: #334155;
+  box-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.48);
+}
+
+.mts-loader-gif {
+  width: 152px;
+  height: 152px;
+  object-fit: contain;
+  display: block;
+}
+
+/* ── Progress Shimmer Track ── */
+@keyframes mtsTrackSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.mts-loader-track {
+  width: 156px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--mts-border, #e2e8f0);
+  overflow: hidden;
+  margin-top: 14px;
+}
+
+.mts-loader-bar {
+  width: 45%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1d4ed8, #10b981, #f59e0b);
+  animation: mtsTrackSlide 1.3s ease-in-out infinite;
+}
+
+.mts-loader-title {
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--mts-text, #0f172a);
+}
+
+.mts-loader-sub {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mts-text-muted, #64748b);
+}

@@ -22,7 +22,7 @@ import { applyRatesToProject, updateCategoryRateInProject } from '../utils/rateM
 import { saveRevision } from '../utils/revisionHistory';
 import { getSession, logout } from '../utils/auth';
 import { calculateProjectGrandTotals, groupAreasIntoPages, calculateSheetPageTotals, formatNumber } from '../utils/calculations';
-import { exportToExcel } from '../utils/exportUtils';
+import { exportToExcel, exportToCsv } from '../utils/exportUtils';
 import { createEmptyArea } from '../data/sampleData';
 import { getProject, saveProject, revokeClientApproval, duplicateProject, saveExcelFile } from '../utils/storage';
 import {
@@ -1070,6 +1070,16 @@ export default function MeasurementSheet() {
     }
   };
 
+  const handleExportCsv = () => {
+    try {
+      const csvName = exportToCsv(projectData, projectData.settings?.billingMode);
+      showToast(`CSV EXPORTED: ${csvName}`);
+    } catch (err) {
+      console.error('Export csv error:', err);
+      alert('CSV EXPORT FAILED: ' + err.message);
+    }
+  };
+
   // ── Render States ───────────────────────────────────────────
   if (!session) return null;
 
@@ -1194,6 +1204,7 @@ export default function MeasurementSheet() {
         onToggleBillingMode={readOnly ? () => {} : handleToggleBillingMode}
         onResetSheet={readOnly ? () => {} : handleResetSheet}
         onExportExcel={handleExportExcel}
+        onExportCsv={handleExportCsv}
         onOpenPrintView={() => {
           if (!isPrintView) {
             setPrintInitialMode(activeSection === 'summary' ? 'summary' : 'full');
@@ -1294,7 +1305,7 @@ export default function MeasurementSheet() {
 
             return (
               <div
-                className="unified-workbook-bar bg-white border rounded-3 shadow-xs mb-3 p-2 px-3"
+                className="unified-workbook-bar border rounded-3 mb-3 p-2 px-3"
                 ref={sheetDropdownRef}
                 style={{ position: 'relative' }}
               >
@@ -1309,7 +1320,7 @@ export default function MeasurementSheet() {
                         onClick={() => setActiveSection('info')}
                         title="Project Details & Specifications (Page 1)"
                       >
-                        <i className="bi bi-card-heading me-1.5" />
+                        <i className="bi bi-card-heading" />
                         <span>1. Info</span>
                       </button>
                       <button
@@ -1318,7 +1329,7 @@ export default function MeasurementSheet() {
                         onClick={() => setActiveSection('measurements')}
                         title="Measurement Book & Areas (Page 2)"
                       >
-                        <i className="bi bi-grid-3x3 me-1.5" />
+                        <i className="bi bi-grid-3x3" />
                         <span>2. Measurements</span>
                         {(projectData?.areas?.length > 0 || grandTotals?.totalLineItems > 0) && (
                           <span className="ms-nav-seg-count ms-1">
@@ -1332,7 +1343,7 @@ export default function MeasurementSheet() {
                         onClick={() => setActiveSection('summary')}
                         title="Financial Abstract & Grand Totals (Page 3)"
                       >
-                        <i className="bi bi-pie-chart-fill text-warning me-1.5" />
+                        <i className="bi bi-pie-chart-fill text-warning" />
                         <span>3. Summary</span>
                       </button>
                     </div>
@@ -1375,7 +1386,7 @@ export default function MeasurementSheet() {
                           {/* Dropdown Panel Anchored Directly to the Trigger */}
                           {sheetDropdownOpen && (
                             <div
-                              className="shadow-lg border rounded-3 bg-white overflow-hidden position-absolute"
+                              className="mts-sheet-dropdown shadow-lg border rounded-3 overflow-hidden position-absolute"
                               style={{
                                 top: 'calc(100% + 6px)',
                                 left: 0,
@@ -1385,14 +1396,14 @@ export default function MeasurementSheet() {
                               }}
                               onClick={e => e.stopPropagation()}
                             >
-                              {/* 1. Clean Light Header */}
-                              <div className="p-2.5 px-3 bg-light border-bottom d-flex align-items-center justify-content-between">
+                              {/* 1. Clean Header */}
+                              <div className="mts-sheet-dropdown-hdr p-2.5 px-3 border-bottom d-flex align-items-center justify-content-between">
                                 <div className="flex-grow-1 min-w-0 pe-2">
-                                  <div className="text-secondary extra-small fw-bold text-uppercase d-flex align-items-center gap-1" style={{ fontSize: '9.5px' }}>
+                                  <div className="extra-small fw-bold text-uppercase d-flex align-items-center gap-1" style={{ fontSize: '9.5px', color: 'var(--mts-text-muted)' }}>
                                     <i className="bi bi-file-earmark-spreadsheet text-primary"></i>
                                     <span>Workbook Sheets</span>
                                   </div>
-                                  <div className="fw-bold small text-dark text-truncate mt-0.5" style={{ fontSize: '12.5px' }}>
+                                  <div className="fw-bold small text-truncate mt-1" style={{ fontSize: '12.5px', color: 'var(--mts-text)' }}>
                                     {posLabel}
                                   </div>
                                 </div>
@@ -1573,37 +1584,35 @@ export default function MeasurementSheet() {
                   </div>
 
                   {/* Right Cluster: AI Audit, Import Button & Overview Scope Badges */}
-                  <div className="d-flex align-items-center gap-1.5 ms-auto flex-wrap">
+                  <div className="d-flex align-items-center gap-2 ms-auto flex-wrap">
                     <button
                       type="button"
-                      className="btn btn-sm btn-outline-warning text-dark d-flex align-items-center gap-1 px-2.5 fw-bold"
-                      style={{ height: '30px', borderRadius: '7px', fontSize: '11px' }}
+                      className="mts-sheet-pill-btn mts-sheet-pill-btn--ai"
                       onClick={() => setShowAiAudit(true)}
                       title="Run Gemini AI Measurement Audit (typos, missing deductions, rate outliers)"
                     >
-                      <i className="bi bi-shield-check text-primary" />
+                      <i className="bi bi-shield-check" />
                       <span>AI Audit</span>
                     </button>
                     {!readOnly && (
                       <button
                         type="button"
-                        className="btn btn-sm btn-outline-dark d-flex align-items-center gap-1 px-2.5 fw-bold"
-                        style={{ height: '30px', borderRadius: '7px', fontSize: '11px' }}
+                        className="mts-sheet-pill-btn mts-sheet-pill-btn--import"
                         onClick={() => setShowImporterModal(true)}
                         title="Import Excel Sheet (.xlsx) or Extract Dimensions from Architectural Plan via Gemini AI"
                       >
-                        <i className="bi bi-file-earmark-arrow-up text-primary" />
+                        <i className="bi bi-file-earmark-arrow-up" />
                         <span>Import Excel / AI Plan</span>
                       </button>
                     )}
-                    <span className="badge bg-light text-secondary border px-2 py-1.5 extra-small d-inline-flex align-items-center gap-1">
+                    <span className="mts-sheet-meta-pill">
                       <i className="bi bi-layers text-primary" />
                       <span>{projectData?.areas?.length || 0} Areas</span>
-                      <span className="text-muted">&bull;</span>
+                      <span style={{ opacity: 0.45 }}>&bull;</span>
                       <span>{grandTotals?.totalLineItems || 0} Items</span>
                     </span>
                     {grandTotals?.grandTotalNet > 0 && (
-                      <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1.5 extra-small fw-bold">
+                      <span className="mts-sheet-meta-pill mts-sheet-meta-pill--success">
                         {projectData?.settings?.currencySymbol || '₹'} {grandTotals?.grandTotalNet?.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     )}
@@ -1650,7 +1659,7 @@ export default function MeasurementSheet() {
               {/* Section Header when in 'View All' mode */}
               {activeSection === 'all' && (
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
-                  <h5 className="fw-bolder text-dark mb-0 d-flex align-items-center gap-2 text-uppercase">
+                  <h5 className="fw-bolder mb-0 d-flex align-items-center gap-2 text-uppercase" style={{ color: 'var(--mts-text)' }}>
                     <i className="bi bi-grid-3x3-gap-fill text-primary"></i>
                     SECTION 2: LOCATION &amp; WORK MEASUREMENTS ({projectData?.areas?.length || 0})
                   </h5>
@@ -1704,30 +1713,31 @@ export default function MeasurementSheet() {
 
                           {/* Clean Focused Page Header Bar */}
                           {pagesList.length > 1 && (
-                            <div className="d-flex align-items-center justify-content-between mb-2 px-1 py-1">
-                              <div className="d-flex align-items-center gap-2">
-                                <span className="badge bg-dark text-white text-uppercase px-2 py-1 extra-small fw-bold">
+                            <div className="mts-page-banner mb-3">
+                              <div className="d-flex align-items-center gap-2 flex-wrap">
+                                <span className="mts-page-badge">
                                   PAGE #{currentPage.pageNumber} OF {pagesList.length}
                                 </span>
-                                <span className="fw-bold text-dark text-uppercase small">
+                                <span className="mts-page-title">
                                   {currentPage.category}
                                 </span>
-                                <span className="badge bg-secondary-subtle text-secondary extra-small">
+                                <span className="mts-page-count">
                                   {currentPage.areas.length} Area{currentPage.areas.length !== 1 ? 's' : ''}
                                 </span>
                               </div>
-                              <div className="d-flex align-items-center gap-2">
+                              <div className="d-flex align-items-center gap-2 flex-wrap">
                                 <span className="sheet-page-total-pill">
                                   <span>PAGE TOTAL: <strong>{pageTotals.netQty}</strong> {pageTotals.dominantUnit}</span>
                                 </span>
                                 {!readOnly && (
                                   <button
                                     type="button"
-                                    className="btn btn-sm btn-outline-primary extra-small fw-bold text-uppercase py-0.5 px-2"
+                                    className="mts-sheet-pill-btn mts-sheet-pill-btn--primary"
                                     onClick={() => handleAddAreaToPage(currentPage)}
                                     title="Add another area to this sheet page"
                                   >
-                                    + Area
+                                    <i className="bi bi-plus-lg" />
+                                    <span>Area</span>
                                   </button>
                                 )}
                               </div>
@@ -1816,32 +1826,33 @@ export default function MeasurementSheet() {
                           const pageTotals = calculateSheetPageTotals(pg);
                           return (
                             <div key={pg.pageNumber} className="sheet-page-section-block mb-4">
-                              {/* Minimal Page Divider (only if project has multiple sheet pages) */}
+                              {/* Executive Page Divider */}
                               {pagesList.length > 1 && (
-                                <div className="d-flex align-items-center justify-content-between mb-2 px-1 py-1">
-                                  <div className="d-flex align-items-center gap-2">
-                                    <span className="badge bg-dark text-white text-uppercase px-2 py-1 extra-small fw-bold">
+                                <div className="mts-page-banner mb-3">
+                                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                                    <span className="mts-page-badge">
                                       PAGE #{pg.pageNumber}
                                     </span>
-                                    <span className="fw-bold text-dark text-uppercase small">
+                                    <span className="mts-page-title">
                                       {pg.category}
                                     </span>
-                                    <span className="badge bg-secondary-subtle text-secondary extra-small">
+                                    <span className="mts-page-count">
                                       {pg.areas.length} Area{pg.areas.length !== 1 ? 's' : ''}
                                     </span>
                                   </div>
-                                  <div className="d-flex align-items-center gap-2">
+                                  <div className="d-flex align-items-center gap-2 flex-wrap">
                                     <span className="sheet-page-total-pill">
                                       <span>PAGE TOTAL: <strong>{pageTotals.netQty}</strong> {pageTotals.dominantUnit}</span>
                                     </span>
                                     {!readOnly && (
                                       <button
                                         type="button"
-                                        className="btn btn-sm btn-outline-primary extra-small fw-bold text-uppercase py-0.5 px-2"
+                                        className="mts-sheet-pill-btn mts-sheet-pill-btn--primary"
                                         onClick={() => handleAddAreaToPage(pg)}
                                         title="Add area to this page"
                                       >
-                                        + Area
+                                        <i className="bi bi-plus-lg" />
+                                        <span>Area</span>
                                       </button>
                                     )}
                                   </div>

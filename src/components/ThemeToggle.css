@@ -5,6 +5,12 @@
   align-items: center;
 }
 
+.uiverse-theme-toggle-container--compact {
+  transform: scale(0.76);
+  transform-origin: center;
+  margin: -4px -6px;
+}
+
 .theme-switch {
   position: relative;
   display: inline-block;
@@ -335,80 +341,175 @@
 /* ==========================================================================
    Global App Dark Theme Enhancements (Light Grey / Slate Dark Mode)
    ========================================================================== */
+html[data-theme="dark"],
+html[data-bs-theme="dark"],
 [data-theme="dark"] body,
 [data-bs-theme="dark"] body {
-  background-color: #1e2430 !important;
+  background-color: #161c27 !important;
   color: #f1f5f9 !important;
 }
 
-[data-theme="dark"] .bg-white,
-[data-bs-theme="dark"] .bg-white,
-[data-theme="dark"] .bg-light,
-[data-bs-theme="dark"] .bg-light {
-  background-color: #273142 !important;
+[data-theme="dark"] .bg-white:not(.contractor-sheet-page):not(.print-page-container),
+[data-bs-theme="dark"] .bg-white:not(.contractor-sheet-page):not(.print-page-container),
+[data-theme="dark"] .bg-light:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-bs-theme="dark"] .bg-light:not(.contractor-sheet-page *):not(.print-page-container *) {
+  background-color: #1e2533 !important;
   color: #f8fafc !important;
 }
 
-[data-theme="dark"] .border-bottom,
-[data-bs-theme="dark"] .border-bottom,
-[data-theme="dark"] .border-top,
-[data-bs-theme="dark"] .border-top,
-[data-theme="dark"] .border,
-[data-bs-theme="dark"] .border {
-  border-color: #3a475d !important;
+[data-theme="dark"] .border-bottom:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-bs-theme="dark"] .border-bottom:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-theme="dark"] .border-top:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-bs-theme="dark"] .border-top:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-theme="dark"] .border:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-bs-theme="dark"] .border:not(.contractor-sheet-page *):not(.print-page-container *) {
+  border-color: #334155 !important;
 }
 
-[data-theme="dark"] .card,
-[data-bs-theme="dark"] .card {
-  background-color: #273142 !important;
-  border-color: #3a475d !important;
+[data-theme="dark"] .card:not(.contractor-sheet-page):not(.print-page-container),
+[data-bs-theme="dark"] .card:not(.contractor-sheet-page):not(.print-page-container) {
+  background-color: #1e2533 !important;
+  border-color: #334155 !important;
   color: #f3f4f6 !important;
 }
 
-[data-theme="dark"] .text-dark,
-[data-bs-theme="dark"] .text-dark {
+[data-theme="dark"] .text-dark:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-bs-theme="dark"] .text-dark:not(.contractor-sheet-page *):not(.print-page-container *) {
   color: #f1f5f9 !important;
 }
 
-[data-theme="dark"] .text-muted,
-[data-bs-theme="dark"] .text-muted {
+[data-theme="dark"] .text-muted:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-bs-theme="dark"] .text-muted:not(.contractor-sheet-page *):not(.print-page-container *) {
   color: #94a3b8 !important;
 }
 
 [data-theme="dark"] .modal-content,
 [data-bs-theme="dark"] .modal-content {
-  background-color: #273142 !important;
+  background-color: #1e2533 !important;
   color: #f8fafc !important;
-  border-color: #3a475d !important;
+  border-color: #334155 !important;
 }
 
-[data-theme="dark"] .form-control,
-[data-theme="dark"] .form-select,
-[data-bs-theme="dark"] .form-control,
-[data-bs-theme="dark"] .form-select {
-  background-color: #1e2430 !important;
-  border-color: #3a475d !important;
+[data-theme="dark"] .form-control:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-theme="dark"] .form-select:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-bs-theme="dark"] .form-control:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-bs-theme="dark"] .form-select:not(.contractor-sheet-page *):not(.print-page-container *) {
+  background-color: #161c27 !important;
+  border-color: #334155 !important;
   color: #f8fafc !important;
 }
 
-[data-theme="dark"] .table,
-[data-bs-theme="dark"] .table {
+[data-theme="dark"] .table:not(.contractor-sheet-page *):not(.print-page-container *),
+[data-bs-theme="dark"] .table:not(.contractor-sheet-page *):not(.print-page-container *) {
   color: #f8fafc !important;
-  border-color: #3a475d !important;
+  border-color: #334155 !important;
 }
 
-[data-theme="dark"] .table > :not(caption) > * > *,
-[data-bs-theme="dark"] .table > :not(caption) > * > * {
+[data-theme="dark"] .table:not(.contractor-sheet-page *):not(.print-page-container *) > :not(caption) > * > *,
+[data-bs-theme="dark"] .table:not(.contractor-sheet-page *):not(.print-page-container *) > :not(caption) > * > * {
   background-color: transparent !important;
   color: #f8fafc !important;
-  border-color: #3a475d !important;
+  border-color: #334155 !important;
 }
 
 [data-theme="dark"] .btn-light,
 [data-bs-theme="dark"] .btn-light {
-  background-color: #1e2430 !important;
-  border-color: #3a475d !important;
+  background-color: #252e40 !important;
+  border-color: #334155 !important;
   color: #f8fafc !important;
+}
+
+/* Preserve Crisp White A4 Printable Paper Sheets Even in Dark Mode */
+[data-theme="dark"] .contractor-sheet-page,
+[data-bs-theme="dark"] .contractor-sheet-page,
+[data-theme="dark"] .print-page-container,
+[data-bs-theme="dark"] .print-page-container {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+}
+
+[data-theme="dark"] .contractor-sheet-page .text-dark,
+[data-theme="dark"] .print-page-container .text-dark {
+  color: #0f172a !important;
+}
+
+[data-theme="dark"] .contractor-sheet-page .text-muted,
+[data-theme="dark"] .contractor-sheet-page .text-secondary,
+[data-theme="dark"] .print-page-container .text-muted,
+[data-theme="dark"] .print-page-container .text-secondary {
+  color: #475569 !important;
+}
+
+[data-theme="dark"] .contractor-sheet-page .bg-light,
+[data-theme="dark"] .contractor-sheet-page .bg-light-subtle,
+[data-theme="dark"] .print-page-container .bg-light,
+[data-theme="dark"] .print-page-container .bg-light-subtle {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+[data-theme="dark"] .contractor-sheet-page .table,
+[data-theme="dark"] .contractor-sheet-page .table > :not(caption) > * > *,
+[data-theme="dark"] .print-page-container .table,
+[data-theme="dark"] .print-page-container .table > :not(caption) > * > * {
+  --bs-table-bg: #ffffff;
+  --bs-table-color: #0f172a;
+  --bs-table-striped-bg: #f8fafc;
+  --bs-table-hover-bg: #f1f5f9;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #1e293b !important;
+}
+
+[data-theme="dark"] .contractor-sheet-page .sheet-grid-table th,
+[data-theme="dark"] .contractor-sheet-page .sheet-grid-table td {
+  border-color: #000000 !important;
+  color: #000000 !important;
+}
+
+[data-theme="dark"] .contractor-sheet-page .sheet-grid-table tr.bg-light-subtle th,
+[data-theme="dark"] .contractor-sheet-page .sheet-grid-table tr.table-light td,
+[data-theme="dark"] .contractor-sheet-page .sheet-grid-table tr.table-secondary td {
+  background-color: #f1f5f9 !important;
+  color: #000000 !important;
+}
+
+/* Print View Action Bar Dark Mode Polish */
+[data-theme="dark"] .print-view-wrapper .mts-print-toolbar,
+[data-bs-theme="dark"] .print-view-wrapper .mts-print-toolbar {
+  background-color: #1e2533 !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .print-view-wrapper .mts-print-toolbar .bg-light {
+  background-color: #161c27 !important;
+  border-color: #334155 !important;
+}
+[data-theme="dark"] .print-view-wrapper .mts-print-toolbar .btn-outline-secondary {
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+}
+[data-theme="dark"] .print-view-wrapper .mts-print-toolbar .btn-outline-secondary:hover {
+  background-color: #334155 !important;
+  color: #ffffff !important;
+}
+[data-theme="dark"] .print-view-wrapper .mts-print-toolbar .btn-outline-secondary.border-0.text-muted {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .print-view-wrapper .mts-print-toolbar .btn-outline-danger {
+  color: #fca5a5 !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+}
+[data-theme="dark"] .print-view-wrapper .mts-print-toolbar .btn-outline-danger:hover {
+  background-color: #dc2626 !important;
+  color: #ffffff !important;
+}
+[data-theme="dark"] .print-view-wrapper .mts-print-toolbar .btn-dark {
+  background-color: #3b82f6 !important;
+  border-color: #3b82f6 !important;
+  color: #ffffff !important;
 }
 
 

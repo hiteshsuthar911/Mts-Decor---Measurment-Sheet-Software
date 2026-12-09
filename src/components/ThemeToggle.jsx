@@ -1,33 +1,42 @@
 import React, { useState, useEffect } from 'react';
 import './ThemeToggle.css';
+import { getSavedTheme, setAppTheme, THEME_CHANGE_EVENT } from '../utils/theme';
 
-export default function ThemeToggle({ className = '' }) {
-  const [isDark, setIsDark] = useState(() => {
-    try {
-      const saved = localStorage.getItem('mts_theme');
-      if (saved) return saved === 'dark';
-      // Default to light theme always
-      return false;
-    } catch {
-      return false;
-    }
-  });
+export default function ThemeToggle({ className = '', compact = false }) {
+  const [isDark, setIsDark] = useState(() => getSavedTheme() === 'dark');
 
   useEffect(() => {
-    const theme = isDark ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.setAttribute('data-bs-theme', theme);
-    try {
-      localStorage.setItem('mts_theme', theme);
-    } catch {}
-  }, [isDark]);
+    setAppTheme(getSavedTheme(), { persist: false });
+
+    const handleSync = (e) => {
+      const incoming = e?.detail || getSavedTheme();
+      setIsDark(incoming === 'dark');
+    };
+
+    const handleStorage = (e) => {
+      if (!e.key || e.key === 'mts_theme') {
+        const next = getSavedTheme();
+        setAppTheme(next, { persist: false });
+        setIsDark(next === 'dark');
+      }
+    };
+
+    window.addEventListener(THEME_CHANGE_EVENT, handleSync);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(THEME_CHANGE_EVENT, handleSync);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
 
   const handleToggle = (e) => {
-    setIsDark(e.target.checked);
+    const nextDark = Boolean(e.target.checked);
+    setIsDark(nextDark);
+    setAppTheme(nextDark ? 'dark' : 'light', { persist: true });
   };
 
   return (
-    <div className={`uiverse-theme-toggle-container ${className}`}>
+    <div className={`uiverse-theme-toggle-container ${compact ? 'uiverse-theme-toggle-container--compact' : ''} ${className}`}>
       <label className="theme-switch" title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}>
         <input
           type="checkbox"

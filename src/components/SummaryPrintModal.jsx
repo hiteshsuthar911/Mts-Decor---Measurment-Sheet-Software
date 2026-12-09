@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { formatNumber, formatCurrency, formatDateDisplay } from '../utils/calculations';
 import { numberToIndianWords } from '../utils/numberToWords';
 import { shareViaWhatsApp } from '../utils/whatsappShare';
 import { getMtsCompanyProfile } from '../utils/companyProfile';
+import { buildStructuredExportFileName, printWithFileTitle } from '../utils/exportFileName';
+import { generatePdfBase64FromPages } from '../utils/pdfExport';
+import { exportToExcel, exportToCsv } from '../utils/exportUtils';
 
 export default function SummaryPrintModal({
   show,
@@ -13,6 +16,9 @@ export default function SummaryPrintModal({
   currencySymbol = '₹',
   raBilling = null
 }) {
+  const paperRef = useRef(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
   if (!show || !projectData) return null;
 
   const company = getMtsCompanyProfile();
@@ -41,8 +47,36 @@ export default function SummaryPrintModal({
     return Math.round((parseFloat(v) || 0) * 100) / 100;
   }
 
+  const summaryFileName = (ext = 'pdf') => buildStructuredExportFileName({
+    projectName: header.projectName || 'Measurement_Summary',
+    documentType: raBilling?.enabled ? 'Executive_RA_Bill_Abstract' : 'Executive_Summary_Abstract',
+    subType: billingMode ? 'With_Rates' : 'Measurements_Only',
+    sheetOrBillNo: raBilling?.enabled ? (raBilling.raBillNumber || header.sheetNo) : header.sheetNo,
+    date: header.date,
+    extension: ext
+  });
+
   const handlePrint = () => {
-    window.print();
+    printWithFileTitle(summaryFileName('pdf'));
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!paperRef.current) return;
+    try {
+      setDownloadingPdf(true);
+      const fileName = summaryFileName('pdf');
+      const result = await generatePdfBase64FromPages([paperRef.current]);
+      const link = document.createElement('a');
+      link.href = result.dataUri;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      alert('Failed to download PDF: ' + (err.message || 'Unknown error'));
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   return (
@@ -50,7 +84,7 @@ export default function SummaryPrintModal({
       <div className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div className="modal-content shadow-lg border-0 rounded-3 overflow-hidden">
           {/* Action Header - Hidden on Print */}
-          <div className="modal-header bg-dark text-white py-2 px-4 d-print-none">
+          <div className="modal-header bg-dark text-white py-2 px-4 d-print-none flex-wrap gap-2">
             <div className="d-flex align-items-center gap-2">
               <i className="bi bi-printer-fill fs-5 text-warning"></i>
               <div>
@@ -58,10 +92,34 @@ export default function SummaryPrintModal({
                 <small className="text-secondary">Official executive A4 print preview &amp; sign-off sheet</small>
               </div>
             </div>
-            <div className="d-flex align-items-center gap-2">
+            <div className="d-flex align-items-center gap-2 flex-wrap">
               <button
                 type="button"
-                className="btn btn-sm btn-success fw-bold px-3 shadow-sm d-flex align-items-center gap-1.5"
+                className="btn btn-sm btn-outline-light fw-semibold d-inline-flex align-items-center gap-1"
+                onClick={() => exportToExcel(projectData, billingMode, { mode: 'summary' })}
+                title="Download Summary Excel (.xlsx)"
+              >
+                <i className="bi bi-file-earmark-excel-fill text-success"></i> Excel
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-light fw-semibold d-inline-flex align-items-center gap-1"
+                onClick={() => exportToCsv(projectData, billingMode, { mode: 'summary' })}
+                title="Download Summary CSV (.csv)"
+              >
+                <i className="bi bi-filetype-csv text-info"></i> CSV
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-danger fw-bold px-3 shadow-sm d-inline-flex align-items-center gap-1"
+                onClick={handleDownloadPdf}
+                disabled={downloadingPdf}
+              >
+                <i className="bi bi-file-earmark-pdf-fill"></i> {downloadingPdf ? 'Generating...' : 'Download PDF'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-success fw-bold px-3 shadow-sm d-inline-flex align-items-center gap-2"
                 onClick={() => {
                   shareViaWhatsApp({
                     projectName: header.projectName || 'Measurement Summary',
@@ -76,7 +134,7 @@ export default function SummaryPrintModal({
                 <i className="bi bi-whatsapp"></i> Share on WhatsApp
               </button>
               <button type="button" className="btn btn-sm btn-primary fw-bold px-3 shadow-sm" onClick={handlePrint}>
-                <i className="bi bi-printer me-1"></i> Print / Save PDF
+                <i className="bi bi-printer me-1"></i> Print
               </button>
               <button type="button" className="btn btn-sm btn-outline-light" onClick={onClose}>
                 Close
@@ -86,7 +144,7 @@ export default function SummaryPrintModal({
 
           {/* Printable A4 Document Body */}
           <div className="modal-body p-3 p-md-5 bg-light print-modal-body" style={{ minHeight: '600px' }}>
-            <div className="bg-white p-4 p-md-5 shadow-sm rounded-1 mx-auto print-page-container" style={{ maxWidth: '900px', border: '1px solid #ddd' }}>
+            <div ref={paperRef} className="bg-white p-4 p-md-5 shadow-sm rounded-1 mx-auto print-page-container" style={{ maxWidth: '900px', border: '1px solid #ddd' }}>
               
               {/* Document Header */}
               <div className="text-center pb-3 border-bottom border-2 border-dark mb-4">

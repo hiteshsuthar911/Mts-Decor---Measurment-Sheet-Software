@@ -309,68 +309,85 @@ export default function MailDispatchModal({
 
   const totalAttachmentsCount = (includeLiveSheet ? 1 : 0) + selectedPdfIds.length + customAttachments.length;
 
+  const previewText = replacePlaceholders(body, {
+    projectName: projectName || 'Project',
+    clientName: clientName || 'Valued Client',
+    billAmount: billAmount ? Number(billAmount).toLocaleString('en-IN') : '0.00',
+    portalLink: projectId ? `${window.location.origin}/sign/${projectId}` : `${window.location.origin}/sign`,
+    date: new Date().toLocaleDateString('en-IN')
+  });
+
   return (
-    <div 
-      className="modal-backdrop d-flex align-items-center justify-content-center p-3" 
-      style={{ zIndex: 1060, backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(6px)' }}
+    <div
+      className="mts-modal-backdrop"
       onClick={onClose}
     >
-      <div 
-        className="modal-content shadow-2xl border-0 rounded-4 overflow-hidden bg-white text-slate-900" 
-        style={{ 
-          maxWidth: '960px', 
-          width: '100%', 
+      <div
+        className="mts-modal-surface"
+        style={{
+          maxWidth: '980px',
           maxHeight: '92vh',
-          fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" 
+          display: 'flex',
+          flexDirection: 'column'
         }}
         onClick={e => e.stopPropagation()}
       >
         {/* ── Sleek Executive Header ── */}
-        <div 
-          className="d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom"
-          style={{ borderColor: '#f1f5f9' }}
-        >
-          <div className="d-flex align-items-center gap-3">
-            <div 
-              className="d-flex align-items-center justify-content-center rounded-3 text-white shadow-sm" 
-              style={{ width: '40px', height: '40px', background: 'linear-gradient(135deg, #1e40af 0%, #3b82f6 100%)' }}
+        <div className="mts-modal-header d-flex align-items-center justify-content-between gap-3">
+          <div className="d-flex align-items-center gap-3 min-w-0">
+            <div
+              className="d-flex align-items-center justify-content-center rounded-3 text-white shadow-sm flex-shrink-0"
+              style={{ width: '42px', height: '42px', background: 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)' }}
             >
               <Mail size={20} />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="d-flex align-items-center gap-2 flex-wrap">
-                <h5 className="m-0 fw-bold fs-6 text-dark" style={{ letterSpacing: '-0.2px' }}>
+                <h5 className="m-0 fw-bold" style={{ fontSize: '15.5px', letterSpacing: '-0.2px' }}>
                   Email Bill &amp; Measurement Sheet
                 </h5>
-                <span 
-                  className="badge rounded-pill fw-semibold px-2 py-0.5" 
-                  style={{ fontSize: '10.5px', backgroundColor: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}
+                <span
+                  className="badge rounded-pill fw-semibold px-2 py-1"
+                  style={{
+                    fontSize: '10.5px',
+                    backgroundColor: 'var(--mts-accent-soft)',
+                    color: 'var(--mts-accent)',
+                    border: '1px solid var(--mts-accent-border)'
+                  }}
                 >
                   MTS Official Dispatch
                 </span>
               </div>
-              <div className="d-flex align-items-center gap-2 mt-0.5 text-muted small" style={{ fontSize: '11.5px' }}>
+              <div className="d-flex align-items-center flex-wrap gap-2 mt-1" style={{ fontSize: '12px', color: 'var(--mts-text-muted)' }}>
                 {projectName && (
-                  <span className="fw-medium text-slate-700">
-                    Project: <strong className="text-dark">{projectName}</strong>
+                  <span>
+                    Project: <strong style={{ color: 'var(--mts-text)' }}>{projectName}</strong>
                   </span>
                 )}
                 {clientName && (
-                  <span>• Client: <strong className="text-slate-800">{clientName}</strong></span>
+                  <span>• Client: <strong style={{ color: 'var(--mts-text)' }}>{clientName}</strong></span>
                 )}
                 {billAmount && (
-                  <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 fw-bold px-2">
+                  <span
+                    className="badge rounded-pill fw-bold px-2 py-1"
+                    style={{
+                      fontSize: '11px',
+                      backgroundColor: 'var(--mts-emerald-soft)',
+                      color: 'var(--mts-emerald)',
+                      border: '1px solid var(--mts-emerald-border)'
+                    }}
+                  >
                     ₹{Number(billAmount).toLocaleString('en-IN')}
                   </span>
                 )}
               </div>
             </div>
           </div>
-          <button 
-            type="button" 
-            className="btn btn-sm btn-light border text-slate-500 rounded-circle p-1.5 shadow-2xs hover-bg-slate" 
-            style={{ width: '32px', height: '32px', borderColor: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          <button
+            type="button"
+            className="mts-modal-close flex-shrink-0"
             onClick={onClose}
+            aria-label="Close email dispatch modal"
           >
             <X size={16} />
           </button>
@@ -378,81 +395,56 @@ export default function MailDispatchModal({
 
         {/* ── Status Notification Alert ── */}
         {statusMessage && (
-          <div 
-            className="mx-4 mt-3 p-3 rounded-3 d-flex align-items-center gap-2.5 small border shadow-xs"
+          <div
+            className="mx-4 mt-3 px-3 py-2 rounded-3 d-flex align-items-center gap-2 border"
             style={{
-              backgroundColor: statusMessage.type === 'success' ? '#f0fdf4' : '#fef2f2',
-              borderColor: statusMessage.type === 'success' ? '#bbf7d0' : '#fecaca',
-              color: statusMessage.type === 'success' ? '#166534' : '#991b1b',
+              backgroundColor: statusMessage.type === 'success' ? 'var(--mts-emerald-soft)' : 'rgba(239, 68, 68, 0.1)',
+              borderColor: statusMessage.type === 'success' ? 'var(--mts-emerald-border)' : 'rgba(239, 68, 68, 0.35)',
+              color: statusMessage.type === 'success' ? 'var(--mts-emerald)' : '#dc2626',
               fontSize: '12.5px'
             }}
           >
-            {statusMessage.type === 'success' ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+            {statusMessage.type === 'success' ? <CheckCircle2 size={16} className="flex-shrink-0" /> : <AlertCircle size={16} className="flex-shrink-0" />}
             <span className="fw-semibold">{statusMessage.text}</span>
           </div>
         )}
 
         {/* ── Modal Form Body ── */}
-        <div className="modal-body p-4 overflow-auto" style={{ maxHeight: 'calc(92vh - 142px)' }}>
-          <div className="row g-4">
-            
+        <div className="mts-modal-body overflow-auto flex-grow-1">
+          <div className="row g-3">
+
             {/* ══════════════════════════════════════════════════════
                 LEFT COLUMN: Modern Email Composer
             ══════════════════════════════════════════════════════ */}
-            <div className="col-12 col-lg-7">
-              
-              {/* Recipient Composer Box (Gmail / Linear Style) */}
-              <div 
-                className="mb-3 rounded-3 border bg-white overflow-hidden shadow-2xs transition-all"
-                style={{ 
-                  borderColor: focusedField === 'to' || focusedField === 'cc' ? '#3b82f6' : '#e2e8f0',
-                  boxShadow: focusedField === 'to' || focusedField === 'cc' ? '0 0 0 3px rgba(59, 130, 246, 0.12)' : 'none'
-                }}
-              >
+            <div className="col-12 col-lg-7 d-flex flex-column gap-3">
+
+              {/* Recipient & Subject Card */}
+              <div className={`mts-composer-box ${focusedField === 'to' || focusedField === 'cc' || focusedField === 'subject' ? 'is-focused' : ''}`}>
                 {/* 'To' Row */}
-                <div className="d-flex align-items-start px-3 py-2 border-bottom" style={{ borderColor: '#f1f5f9' }}>
-                  <span 
-                    className="fw-bold text-slate-500 pt-1" 
-                    style={{ width: '42px', fontSize: '12px', letterSpacing: '0.02em', flexShrink: 0 }}
-                  >
-                    To
-                  </span>
-                  
-                  <div className="d-flex flex-wrap align-items-center gap-1.5 flex-grow-1" style={{ minHeight: '32px' }}>
+                <div className="mts-composer-row">
+                  <span className="mts-composer-label">To</span>
+
+                  <div className="d-flex flex-wrap align-items-center gap-2 flex-grow-1" style={{ minHeight: '30px' }}>
                     {toList.map((email, i) => (
-                      <span 
-                        key={i} 
-                        className="badge d-inline-flex align-items-center gap-1.5 fw-medium px-2.5 py-1 rounded-pill"
-                        style={{ 
-                          backgroundColor: '#eff6ff', 
-                          color: '#1d4ed8', 
-                          border: '1px solid #bfdbfe', 
-                          fontSize: '12px' 
-                        }}
-                      >
-                        <User size={11} className="text-blue-500" />
+                      <span key={i} className="mts-email-chip">
+                        <User size={11} />
                         <span>{email}</span>
-                        <button 
-                          type="button" 
-                          className="btn btn-link p-0 text-blue-600 hover:text-blue-900" 
-                          style={{ lineHeight: 1 }}
+                        <button
+                          type="button"
+                          className="btn btn-link p-0 border-0 d-inline-flex align-items-center"
+                          style={{ color: 'inherit', lineHeight: 1 }}
                           onClick={() => removeEmail('to', i)}
+                          aria-label={`Remove ${email}`}
                         >
                           <X size={12} />
                         </button>
                       </span>
                     ))}
-                    
+
                     <input
                       type="email"
-                      className="border-0 bg-transparent text-slate-900 flex-grow-1"
-                      style={{ 
-                        outline: 'none', 
-                        minWidth: '200px', 
-                        padding: '4px 6px',
-                        fontSize: '13px'
-                      }}
-                      placeholder={toList.length === 0 ? "Enter client email (e.g. client@company.com)..." : "Add another recipient..."}
+                      className="mts-composer-input"
+                      placeholder={toList.length === 0 ? 'Enter client email (e.g. client@company.com)...' : 'Add another email...'}
                       value={toInput}
                       onFocus={() => setFocusedField('to')}
                       onBlur={() => {
@@ -470,10 +462,10 @@ export default function MailDispatchModal({
                   </div>
 
                   {!showCc && (
-                    <button 
-                      type="button" 
-                      className="btn btn-link p-0 text-slate-500 text-decoration-none fw-semibold pt-1 ms-2" 
-                      style={{ fontSize: '11.5px', flexShrink: 0 }}
+                    <button
+                      type="button"
+                      className="btn btn-link p-0 text-decoration-none fw-bold pt-1 flex-shrink-0"
+                      style={{ fontSize: '12px', color: 'var(--mts-accent)' }}
                       onClick={() => setShowCc(true)}
                     >
                       + Cc
@@ -481,27 +473,18 @@ export default function MailDispatchModal({
                   )}
                 </div>
 
-                {/* 'Cc' Row (Slide down) */}
+                {/* 'Cc' Row */}
                 {showCc && (
-                  <div className="d-flex align-items-start px-3 py-2 bg-slate-50 border-bottom" style={{ borderColor: '#f1f5f9' }}>
-                    <span 
-                      className="fw-bold text-slate-500 pt-1" 
-                      style={{ width: '42px', fontSize: '12px', flexShrink: 0 }}
-                    >
-                      Cc
-                    </span>
-                    <div className="d-flex flex-wrap align-items-center gap-1.5 flex-grow-1" style={{ minHeight: '30px' }}>
+                  <div className="mts-composer-row is-cc">
+                    <span className="mts-composer-label">Cc</span>
+                    <div className="d-flex flex-wrap align-items-center gap-2 flex-grow-1" style={{ minHeight: '28px' }}>
                       {ccList.map((email, i) => (
-                        <span 
-                          key={i} 
-                          className="badge d-inline-flex align-items-center gap-1.5 fw-medium px-2 py-0.5 rounded-pill"
-                          style={{ backgroundColor: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', fontSize: '11.5px' }}
-                        >
+                        <span key={i} className="mts-email-chip mts-email-chip--cc">
                           <span>{email}</span>
-                          <button 
-                            type="button" 
-                            className="btn btn-link p-0 text-slate-500 hover:text-slate-800" 
-                            style={{ lineHeight: 1 }}
+                          <button
+                            type="button"
+                            className="btn btn-link p-0 border-0 d-inline-flex align-items-center"
+                            style={{ color: 'var(--mts-text-muted)', lineHeight: 1 }}
                             onClick={() => removeEmail('cc', i)}
                           >
                             <X size={11} />
@@ -510,9 +493,8 @@ export default function MailDispatchModal({
                       ))}
                       <input
                         type="email"
-                        className="border-0 bg-transparent text-slate-900 flex-grow-1"
-                        style={{ outline: 'none', minWidth: '180px', padding: '3px 6px', fontSize: '12.5px' }}
-                        placeholder="Add CC email (accountant, director)..."
+                        className="mts-composer-input"
+                        placeholder="Add CC email (accountant, director, PMC)..."
                         value={ccInput}
                         onFocus={() => setFocusedField('cc')}
                         onBlur={() => {
@@ -528,10 +510,10 @@ export default function MailDispatchModal({
                         }}
                       />
                     </div>
-                    <button 
-                      type="button" 
-                      className="btn btn-link p-0 text-slate-400 text-decoration-none pt-1 ms-2" 
-                      style={{ fontSize: '11px', flexShrink: 0 }}
+                    <button
+                      type="button"
+                      className="btn btn-link p-0 text-decoration-none pt-1 flex-shrink-0"
+                      style={{ fontSize: '11.5px', color: 'var(--mts-text-muted)' }}
                       onClick={() => setShowCc(false)}
                     >
                       Hide
@@ -540,18 +522,12 @@ export default function MailDispatchModal({
                 )}
 
                 {/* Subject Row */}
-                <div className="d-flex align-items-center px-3 py-2">
-                  <span 
-                    className="fw-bold text-slate-500" 
-                    style={{ width: '42px', fontSize: '12px', flexShrink: 0 }}
-                  >
-                    Sub
-                  </span>
+                <div className="mts-composer-row">
+                  <span className="mts-composer-label">Sub</span>
                   <input
                     type="text"
-                    className="border-0 bg-transparent text-slate-900 fw-semibold flex-grow-1"
-                    style={{ outline: 'none', fontSize: '13px', padding: '3px 6px' }}
-                    placeholder="Enter dispatch subject..."
+                    className="mts-composer-input fw-semibold"
+                    placeholder="Enter email subject..."
                     value={subject}
                     onFocus={() => setFocusedField('subject')}
                     onBlur={() => setFocusedField(null)}
@@ -562,106 +538,91 @@ export default function MailDispatchModal({
 
               {/* Quick Suggestion Pill for Client Email (if known) */}
               {clientEmail && !toList.includes(clientEmail.trim()) && (
-                <div className="mb-3 d-flex align-items-center gap-2">
-                  <span className="text-muted" style={{ fontSize: '11px' }}>Quick Add:</span>
+                <div className="d-flex align-items-center gap-2">
+                  <span style={{ fontSize: '11.5px', color: 'var(--mts-text-muted)', fontWeight: 600 }}>Quick Add:</span>
                   <button
                     type="button"
-                    className="btn btn-sm btn-outline-primary py-0.5 px-2 rounded-pill d-inline-flex align-items-center gap-1"
-                    style={{ fontSize: '11px' }}
+                    className="mts-tpl-pill is-active"
                     onClick={() => setToList([...toList, clientEmail.trim()])}
                   >
-                    <Plus size={11} />
+                    <Plus size={12} />
                     <span>{clientEmail}</span>
                   </button>
                 </div>
               )}
 
-              {/* ── Template & Compose Control Bar ── */}
-              <div 
-                className="p-2 px-2.5 rounded-3 mb-2.5 border d-flex flex-wrap align-items-center justify-content-between gap-2" 
-                style={{ backgroundColor: '#f8fafc', borderColor: '#e2e8f0' }}
-              >
-                {/* Template Chips */}
-                <div className="d-flex flex-wrap align-items-center gap-1">
-                  <span className="small text-slate-500 fw-bold d-flex align-items-center gap-1 me-1" style={{ fontSize: '11px' }}>
-                    <Sparkles size={13} className="text-amber-500" />
-                    Template:
+              {/* ── Template & Mode Switcher Bar ── */}
+              <div className="mts-tpl-bar d-flex flex-column gap-2">
+                <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                  <span className="d-inline-flex align-items-center gap-1 fw-bold" style={{ fontSize: '11.5px', color: 'var(--mts-text-muted)' }}>
+                    <Sparkles size={13} style={{ color: '#f59e0b' }} />
+                    <span>Email Template</span>
                   </span>
+
+                  <div className="mts-seg-switch">
+                    <button
+                      type="button"
+                      className={`mts-seg-btn ${editorMode === 'compose' ? 'is-active' : ''}`}
+                      onClick={() => setEditorMode('compose')}
+                    >
+                      Compose
+                    </button>
+                    <button
+                      type="button"
+                      className={`mts-seg-btn ${editorMode === 'preview' ? 'is-active' : ''}`}
+                      onClick={() => setEditorMode('preview')}
+                    >
+                      <Eye size={12} />
+                      <span>Preview</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mts-tpl-grid">
                   {EMAIL_TEMPLATES.map(tpl => {
                     const isActive = activeTemplate === tpl.id;
                     return (
                       <button
                         key={tpl.id}
                         type="button"
-                        className="btn btn-sm rounded-pill px-2.5 py-0.5 fw-semibold transition-all"
-                        style={{ 
-                          fontSize: '11px',
-                          backgroundColor: isActive ? '#ffffff' : 'transparent',
-                          color: isActive ? '#1d4ed8' : '#475569',
-                          border: isActive ? '1px solid #bfdbfe' : '1px solid transparent',
-                          boxShadow: isActive ? '0 1px 2px rgba(0,0,0,0.06)' : 'none'
-                        }}
+                        className={`mts-tpl-pill ${isActive ? 'is-active' : ''}`}
                         onClick={() => handleApplyTemplate(tpl.id)}
                       >
-                        {tpl.name}
+                        <span
+                          className="rounded-circle flex-shrink-0"
+                          style={{ width: '7px', height: '7px', backgroundColor: tpl.badgeColor || '#3b82f6' }}
+                        />
+                        <span>{tpl.name}</span>
                       </button>
                     );
                   })}
-                </div>
-
-                {/* View Switcher: Edit / Preview */}
-                <div className="btn-group p-0.5 rounded-pill bg-white border" style={{ borderColor: '#e2e8f0' }}>
-                  <button
-                    type="button"
-                    className={`btn btn-xs rounded-pill px-2.5 py-0.5 fw-semibold ${editorMode === 'compose' ? 'bg-primary text-white shadow-xs' : 'text-slate-600'}`}
-                    style={{ fontSize: '11px' }}
-                    onClick={() => setEditorMode('compose')}
-                  >
-                    Compose
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn-xs rounded-pill px-2.5 py-0.5 fw-semibold ${editorMode === 'preview' ? 'bg-primary text-white shadow-xs' : 'text-slate-600'}`}
-                    style={{ fontSize: '11px' }}
-                    onClick={() => setEditorMode('preview')}
-                  >
-                    <Eye size={11} className="me-1" />
-                    Preview
-                  </button>
                 </div>
               </div>
 
               {/* ── Message Body Editor or Live Letterhead Preview ── */}
               {editorMode === 'compose' ? (
-                <div className="rounded-3 border overflow-hidden bg-white shadow-2xs" style={{ borderColor: '#e2e8f0' }}>
-                  {/* Executive Formatting Toolbar */}
-                  <div 
-                    className="d-flex align-items-center justify-content-between p-1.5 px-2.5 border-bottom bg-slate-50" 
-                    style={{ borderColor: '#f1f5f9' }}
-                  >
+                <div className="mts-editor-card">
+                  <div className="mts-editor-toolbar">
                     <div className="d-flex align-items-center gap-1">
-                      <button 
-                        type="button" 
-                        className="btn btn-sm btn-light border text-slate-700 p-0.5 px-2 rounded-2" 
-                        style={{ borderColor: '#e2e8f0' }} 
+                      <button
+                        type="button"
+                        className="mts-editor-btn"
                         onClick={() => applyFormat('**', '**')}
                         title="Bold"
                       >
                         <Bold size={13} />
                       </button>
-                      <button 
-                        type="button" 
-                        className="btn btn-sm btn-light border text-slate-700 p-0.5 px-2 rounded-2" 
-                        style={{ borderColor: '#e2e8f0' }} 
+                      <button
+                        type="button"
+                        className="mts-editor-btn"
                         onClick={() => applyFormat('*', '*')}
                         title="Italic"
                       >
                         <Italic size={13} />
                       </button>
-                      <button 
-                        type="button" 
-                        className="btn btn-sm btn-light border text-slate-700 p-0.5 px-2 rounded-2" 
-                        style={{ borderColor: '#e2e8f0' }} 
+                      <button
+                        type="button"
+                        className="mts-editor-btn"
                         onClick={() => applyFormat('\n• ')}
                         title="Bullet List"
                       >
@@ -669,84 +630,61 @@ export default function MailDispatchModal({
                       </button>
                     </div>
 
-                    {/* Quick Smart Variable Tags */}
-                    <div className="d-flex align-items-center gap-1">
-                      <span className="text-slate-400 extra-small me-1">Insert:</span>
-                      <button 
-                        type="button" 
-                        className="btn btn-sm btn-light border text-slate-600 py-0.5 px-2 rounded-pill" 
-                        style={{ fontSize: '10.5px', borderColor: '#e2e8f0' }} 
-                        onClick={() => handleInsertTag('clientName')}
-                      >
+                    <div className="d-flex align-items-center flex-wrap gap-1">
+                      <span style={{ fontSize: '11px', color: 'var(--mts-text-muted)', marginRight: '4px' }}>Insert:</span>
+                      <button type="button" className="mts-editor-btn rounded-pill px-2" onClick={() => handleInsertTag('clientName')}>
                         + Client
                       </button>
-                      <button 
-                        type="button" 
-                        className="btn btn-sm btn-light border text-slate-600 py-0.5 px-2 rounded-pill" 
-                        style={{ fontSize: '10.5px', borderColor: '#e2e8f0' }} 
-                        onClick={() => handleInsertTag('billAmount')}
-                      >
+                      <button type="button" className="mts-editor-btn rounded-pill px-2" onClick={() => handleInsertTag('billAmount')}>
                         + Amount
                       </button>
-                      <button 
-                        type="button" 
-                        className="btn btn-sm btn-light border text-slate-600 py-0.5 px-2 rounded-pill" 
-                        style={{ fontSize: '10.5px', borderColor: '#e2e8f0' }} 
-                        onClick={() => handleInsertTag('portalLink')}
-                      >
+                      <button type="button" className="mts-editor-btn rounded-pill px-2" onClick={() => handleInsertTag('portalLink')}>
                         + Portal Link
                       </button>
                     </div>
                   </div>
 
-                  {/* Clean Sans-serif Textarea (Executive Email Font) */}
                   <textarea
                     ref={textareaRef}
                     rows={8}
-                    className="form-control border-0 text-slate-800 bg-white p-3"
-                    style={{ 
-                      fontSize: '13.5px', 
-                      lineHeight: '1.6', 
-                      outline: 'none',
-                      resize: 'vertical',
-                      minHeight: '210px',
-                      fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
-                    }}
+                    className="mts-editor-textarea"
+                    placeholder="Write your message to the client..."
                     value={body}
                     onChange={e => setBody(e.target.value)}
                   />
                 </div>
               ) : (
-                /* Authentic Executive Email Preview */
-                <div 
-                  className="rounded-3 border overflow-hidden bg-white shadow-2xs" 
-                  style={{ borderColor: '#e2e8f0', minHeight: '260px' }}
-                >
-                  <div className="p-3 bg-slate-50 border-bottom small text-slate-600" style={{ borderColor: '#f1f5f9', fontSize: '12px' }}>
-                    <div><strong>From:</strong> {senderName} &lt;{senderEmail || 'billing@mtsdecor.com'}&gt;</div>
-                    <div><strong>To:</strong> {toList.join(', ') || 'client@example.com'}</div>
-                    {ccList.length > 0 && <div><strong>Cc:</strong> {ccList.join(', ')}</div>}
-                    <div><strong>Subject:</strong> {subject}</div>
-                  </div>
-                  
-                  <div 
-                    className="p-4" 
-                    style={{ 
-                      fontSize: '13.5px', 
-                      lineHeight: '1.65', 
-                      color: '#1e293b', 
-                      whiteSpace: 'pre-wrap',
-                      maxHeight: '260px',
-                      overflowY: 'auto'
-                    }}
+                /* Executive Letterhead Preview */
+                <div className="mts-editor-card" style={{ minHeight: '260px' }}>
+                  <div
+                    className="px-3 py-2 border-bottom"
+                    style={{ backgroundColor: 'var(--mts-surface-muted)', borderColor: 'var(--mts-border-subtle)', fontSize: '12px', color: 'var(--mts-text-muted)' }}
                   >
-                    {replacePlaceholders(body, {
-                      projectName: projectName || 'Project',
-                      clientName: clientName || 'Valued Client',
-                      billAmount: billAmount ? Number(billAmount).toLocaleString('en-IN') : '0.00',
-                      portalLink: projectId ? `${window.location.origin}/sign/${projectId}` : `${window.location.origin}/sign`,
-                      date: new Date().toLocaleDateString('en-IN')
-                    })}
+                    <div><strong style={{ color: 'var(--mts-text)' }}>From:</strong> {senderName} &lt;{senderEmail || 'billing@mtsdecor.com'}&gt;</div>
+                    <div><strong style={{ color: 'var(--mts-text)' }}>To:</strong> {toList.join(', ') || 'client@company.com'}</div>
+                    {ccList.length > 0 && <div><strong style={{ color: 'var(--mts-text)' }}>Cc:</strong> {ccList.join(', ')}</div>}
+                    <div><strong style={{ color: 'var(--mts-text)' }}>Subject:</strong> {subject}</div>
+                  </div>
+
+                  <div
+                    className="p-3 overflow-auto"
+                    style={{ maxHeight: '260px', fontSize: '13.5px', lineHeight: '1.65', color: 'var(--mts-text)', whiteSpace: 'pre-wrap' }}
+                  >
+                    <div
+                      className="mb-3 p-2 px-3 rounded-3 text-white d-flex align-items-center justify-content-between"
+                      style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)' }}
+                    >
+                      <div>
+                        <div className="fw-bold" style={{ fontSize: '13px', letterSpacing: '0.4px' }}>MTS DECOR</div>
+                        <div style={{ fontSize: '10px', color: '#bfdbfe' }}>Official Measurement &amp; RA Billing Dispatch</div>
+                      </div>
+                      {billAmount && (
+                        <span className="badge bg-light text-dark fw-bold" style={{ fontSize: '11px' }}>
+                          ₹{Number(billAmount).toLocaleString('en-IN')}
+                        </span>
+                      )}
+                    </div>
+                    {previewText}
                   </div>
                 </div>
               )}
@@ -757,113 +695,117 @@ export default function MailDispatchModal({
                 RIGHT COLUMN: Professional PDF & Document Attachments
             ══════════════════════════════════════════════════════ */}
             <div className="col-12 col-lg-5">
-              <div 
-                className="p-3.5 rounded-3 border h-100 d-flex flex-column bg-white shadow-2xs" 
-                style={{ borderColor: '#e2e8f0' }}
-              >
-                {/* Header */}
-                <div className="d-flex align-items-center justify-content-between mb-2">
-                  <span className="fw-bold small d-flex align-items-center gap-1.5 text-slate-900" style={{ fontSize: '13px' }}>
-                    <Paperclip size={15} className="text-primary" />
-                    Attached Documents
+              <div className="mts-attach-panel">
+                <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
+                  <span className="fw-bold d-inline-flex align-items-center gap-2" style={{ fontSize: '13.5px' }}>
+                    <Paperclip size={15} style={{ color: 'var(--mts-accent)' }} />
+                    <span>Attached Documents</span>
                   </span>
-                  <span 
-                    className="badge rounded-pill fw-semibold px-2 py-0.5" 
-                    style={{ backgroundColor: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontSize: '11px' }}
+                  <span
+                    className="badge rounded-pill fw-semibold px-2 py-1"
+                    style={{
+                      backgroundColor: 'var(--mts-accent-soft)',
+                      color: 'var(--mts-accent)',
+                      border: '1px solid var(--mts-accent-border)',
+                      fontSize: '11px'
+                    }}
                   >
-                    {totalAttachmentsCount} File{totalAttachmentsCount === 1 ? '' : 's'}
+                    {totalAttachmentsCount} {totalAttachmentsCount === 1 ? 'File' : 'Files'}
                   </span>
                 </div>
 
-                <p className="text-muted small mb-3" style={{ fontSize: '11.5px', lineHeight: 1.4 }}>
-                  Documents attached below will be delivered directly to the client's inbox:
+                <p className="mb-3" style={{ fontSize: '12px', color: 'var(--mts-text-muted)', lineHeight: 1.4 }}>
+                  Selected files below will be attached directly to this email.
                 </p>
 
-                {/* Live Sheet PDF Auto-Attachment (Always available!) */}
-                <div 
-                  className={`d-flex align-items-center justify-content-between p-2.5 rounded-3 mb-2.5 border transition-all ${
-                    includeLiveSheet ? 'bg-primary-subtle border-primary' : 'bg-light border-light'
-                  }`}
-                  style={{ 
-                    backgroundColor: includeLiveSheet ? '#eff6ff' : '#f8fafc',
-                    borderColor: includeLiveSheet ? '#93c5fd' : '#e2e8f0',
-                    cursor: 'pointer'
-                  }}
+                {/* Live Sheet PDF Auto-Attachment */}
+                <div
+                  className={`mts-attach-item mb-3 ${includeLiveSheet ? 'is-selected' : ''}`}
                   onClick={() => setIncludeLiveSheet(!includeLiveSheet)}
                 >
-                  <label className="d-flex align-items-center gap-2.5 m-0 overflow-hidden flex-grow-1" style={{ cursor: 'pointer' }}>
-                    <input 
-                      type="checkbox" 
-                      className="form-check-input mt-0" 
-                      checked={includeLiveSheet} 
-                      onChange={() => {}} // handled by parent div
+                  <div className="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+                    <input
+                      type="checkbox"
+                      className="form-check-input mt-0 flex-shrink-0"
+                      checked={includeLiveSheet}
+                      onChange={() => {}}
                     />
-                    <div 
-                      className="d-flex align-items-center justify-content-center rounded-2 text-danger"
-                      style={{ width: '28px', height: '28px', backgroundColor: '#fee2e2' }}
+                    <div
+                      className="d-flex align-items-center justify-content-center rounded-2 flex-shrink-0"
+                      style={{ width: '32px', height: '32px', backgroundColor: 'rgba(220, 38, 38, 0.12)', color: '#dc2626' }}
                     >
-                      <FileText size={15} />
+                      <FileText size={16} />
                     </div>
-                    <div className="overflow-hidden flex-grow-1">
-                      <div className="text-dark small fw-bold text-truncate" style={{ fontSize: '12px' }}>
+                    <div className="min-w-0 flex-grow-1">
+                      <div className="fw-bold text-truncate" style={{ fontSize: '12.5px', color: 'var(--mts-text)' }}>
                         {projectName || 'Current Sheet'} — BOQ &amp; Abstract
                       </div>
-                      <div className="text-muted extra-small" style={{ fontSize: '10.5px' }}>
-                        Live Measurement Abstract • Generated on dispatch
+                      <div className="text-truncate" style={{ fontSize: '11px', color: 'var(--mts-text-muted)' }}>
+                        Live Measurement Abstract PDF
                       </div>
                     </div>
-                  </label>
-                  <span className="badge bg-success-subtle text-success rounded-pill px-2 py-0.5" style={{ fontSize: '10px' }}>
-                    Auto-Ready
+                  </div>
+                  <span
+                    className="badge rounded-pill px-2 py-1 flex-shrink-0 fw-semibold"
+                    style={{
+                      fontSize: '10px',
+                      backgroundColor: includeLiveSheet ? 'var(--mts-emerald-soft)' : 'var(--mts-surface)',
+                      color: includeLiveSheet ? 'var(--mts-emerald)' : 'var(--mts-text-muted)',
+                      border: `1px solid ${includeLiveSheet ? 'var(--mts-emerald-border)' : 'var(--mts-border)'}`
+                    }}
+                  >
+                    {includeLiveSheet ? 'Auto-Ready' : 'Skipped'}
                   </span>
                 </div>
 
                 {/* Stored Project PDFs List */}
-                <div className="flex-grow-1 overflow-auto pe-1 mb-3" style={{ maxHeight: '180px' }}>
+                <div className="flex-grow-1 overflow-auto pe-1 mb-3" style={{ maxHeight: '190px' }}>
                   {relevantPdfs.length > 0 && (
                     <div className="mb-2">
-                      <div className="text-slate-500 extra-small fw-bold text-uppercase mb-1" style={{ fontSize: '10px', letterSpacing: '0.04em' }}>
+                      <div className="fw-bold text-uppercase mb-2" style={{ fontSize: '10.5px', letterSpacing: '0.04em', color: 'var(--mts-text-muted)' }}>
                         Saved Bill Snapshots ({relevantPdfs.length})
                       </div>
                       {relevantPdfs.map(pdf => {
                         const isChecked = selectedPdfIds.includes(pdf._id);
                         return (
-                          <div 
-                            key={pdf._id} 
-                            className="d-flex align-items-center justify-content-between p-2 rounded-2 mb-1.5 border transition-all"
-                            style={{ 
-                              backgroundColor: isChecked ? '#eff6ff' : '#ffffff',
-                              borderColor: isChecked ? '#93c5fd' : '#e2e8f0'
-                            }}
+                          <div
+                            key={pdf._id}
+                            className={`mts-attach-item mb-2 ${isChecked ? 'is-selected' : ''}`}
+                            onClick={() => togglePdf(pdf._id)}
                           >
-                            <label className="d-flex align-items-center gap-2 m-0 overflow-hidden flex-grow-1" style={{ cursor: 'pointer' }}>
-                              <input 
-                                type="checkbox" 
-                                className="form-check-input mt-0" 
-                                checked={isChecked} 
-                                onChange={() => togglePdf(pdf._id)} 
+                            <div className="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+                              <input
+                                type="checkbox"
+                                className="form-check-input mt-0 flex-shrink-0"
+                                checked={isChecked}
+                                onChange={() => {}}
                               />
-                              <div className="p-1 rounded bg-rose-50 text-rose-600 border border-rose-200">
-                                <FileText size={12} />
+                              <div
+                                className="d-flex align-items-center justify-content-center rounded-2 flex-shrink-0"
+                                style={{ width: '26px', height: '26px', backgroundColor: 'rgba(220, 38, 38, 0.1)', color: '#dc2626' }}
+                              >
+                                <FileText size={13} />
                               </div>
-                              <div className="overflow-hidden flex-grow-1">
-                                <div className="text-slate-900 small fw-bold text-truncate" style={{ fontSize: '11.5px' }}>
+                              <div className="min-w-0 flex-grow-1">
+                                <div className="fw-bold text-truncate" style={{ fontSize: '12px', color: 'var(--mts-text)' }}>
                                   {pdf.fileName}
                                 </div>
-                                <div className="text-slate-500" style={{ fontSize: '10px' }}>
-                                  {(pdf.fileSize ? (pdf.fileSize / 1024).toFixed(0) + ' KB' : 'PDF Document')}
+                                <div style={{ fontSize: '10.5px', color: 'var(--mts-text-muted)' }}>
+                                  {pdf.fileSize ? `${(pdf.fileSize / 1024).toFixed(0)} KB` : 'PDF Document'}
                                 </div>
                               </div>
-                            </label>
+                            </div>
 
                             <button
                               type="button"
-                              className="btn btn-sm btn-light border text-slate-600 p-1 px-1.5 ms-1 shadow-2xs"
-                              style={{ borderColor: '#e2e8f0' }}
+                              className="mts-editor-btn flex-shrink-0"
                               title="Download PDF"
-                              onClick={() => handleDownloadPdf(pdf)}
+                              onClick={e => {
+                                e.stopPropagation();
+                                handleDownloadPdf(pdf);
+                              }}
                             >
-                              <Download size={11} />
+                              <Download size={12} />
                             </button>
                           </div>
                         );
@@ -874,24 +816,24 @@ export default function MailDispatchModal({
                   {/* Custom Uploads List */}
                   {customAttachments.length > 0 && (
                     <div className="mb-2">
-                      <div className="text-slate-500 extra-small fw-bold text-uppercase mb-1" style={{ fontSize: '10px' }}>
+                      <div className="fw-bold text-uppercase mb-2" style={{ fontSize: '10.5px', letterSpacing: '0.04em', color: 'var(--mts-text-muted)' }}>
                         Custom Uploads ({customAttachments.length})
                       </div>
                       {customAttachments.map((att, i) => (
-                        <div 
-                          key={i} 
-                          className="d-flex align-items-center justify-content-between p-2 rounded-2 mb-1 bg-white border small shadow-2xs"
-                          style={{ borderColor: '#e2e8f0' }}
+                        <div
+                          key={i}
+                          className="mts-attach-item mb-2"
+                          style={{ cursor: 'default' }}
                         >
-                          <span className="text-truncate text-slate-800 fw-medium" style={{ maxWidth: '170px', fontSize: '11px' }}>
+                          <span className="text-truncate fw-semibold" style={{ fontSize: '12px', color: 'var(--mts-text)' }}>
                             {att.fileName}
                           </span>
-                          <button 
-                            type="button" 
-                            className="btn btn-link p-0 text-danger" 
+                          <button
+                            type="button"
+                            className="btn btn-link p-0 text-danger flex-shrink-0"
                             onClick={() => setCustomAttachments(prev => prev.filter((_, idx) => idx !== i))}
                           >
-                            <Trash2 size={12} />
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       ))}
@@ -899,16 +841,23 @@ export default function MailDispatchModal({
                   )}
 
                   {relevantPdfs.length === 0 && customAttachments.length === 0 && (
-                    <div className="text-center p-3 text-slate-500 small bg-slate-50 border border-dashed rounded-3">
-                      <FileCheck2 size={20} className="text-slate-400 mb-1 d-block mx-auto" />
-                      <span style={{ fontSize: '11px' }}>
-                        No prior PDF archives for this project. Attach any extra drawings or quotation PDFs below.
+                    <div
+                      className="text-center p-3 rounded-3"
+                      style={{
+                        backgroundColor: 'var(--mts-surface-muted)',
+                        border: '1px dashed var(--mts-border)',
+                        color: 'var(--mts-text-muted)'
+                      }}
+                    >
+                      <FileCheck2 size={20} className="mb-1 d-block mx-auto opacity-75" />
+                      <span style={{ fontSize: '11.5px', lineHeight: 1.4 }}>
+                        No archived PDFs yet. You can still send the live sheet above or attach extra drawings below.
                       </span>
                     </div>
                   )}
                 </div>
 
-                {/* Upload Additional Files Button / Dropzone */}
+                {/* Upload Additional Files Button */}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -919,12 +868,11 @@ export default function MailDispatchModal({
                 />
                 <button
                   type="button"
-                  className="btn btn-sm btn-light w-100 py-2 border-dashed rounded-3 text-primary fw-semibold d-flex align-items-center justify-content-center gap-1.5 shadow-2xs"
-                  style={{ borderColor: '#93c5fd', backgroundColor: '#f0f7ff', fontSize: '12px' }}
+                  className="mts-attach-dropzone mt-auto"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <Plus size={14} />
-                  <span>Attach Extra File (PDF, Images, etc.)</span>
+                  <Plus size={15} />
+                  <span>Attach Extra File (PDF, Images, Excel)</span>
                 </button>
               </div>
             </div>
@@ -933,32 +881,26 @@ export default function MailDispatchModal({
         </div>
 
         {/* ── Modal Footer ── */}
-        <div 
-          className="modal-footer px-4 py-3 border-top bg-white d-flex flex-wrap align-items-center justify-content-between gap-2" 
-          style={{ borderColor: '#f1f5f9' }}
-        >
+        <div className="mts-modal-footer d-flex flex-wrap align-items-center justify-content-between gap-2">
           {/* Left: Test Verification Dispatch */}
-          <div>
-            <button
-              type="button"
-              className="btn btn-sm btn-light border text-slate-700 fw-semibold d-flex align-items-center gap-1.5 px-3 py-1.5 shadow-2xs"
-              style={{ borderColor: '#e2e8f0', fontSize: '12.5px' }}
-              onClick={() => handleSend(true)}
-              disabled={sending}
-              title="Send a verification test copy to your own email"
-            >
-              <RefreshCw size={13} className={`text-slate-500 ${sending ? 'spin' : ''}`} />
-              <span>Send Test Copy to Self</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            className="btn btn-sm btn-light border fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2"
+            style={{ fontSize: '12.5px' }}
+            onClick={() => handleSend(true)}
+            disabled={sending}
+            title="Send a verification test copy to your own email"
+          >
+            <RefreshCw size={14} className={sending ? 'spin' : ''} />
+            <span>Send Test Copy to Self</span>
+          </button>
 
           {/* Right: Actions */}
-          <div className="d-flex align-items-center gap-2">
-            {/* Quick WhatsApp Dispatch */}
+          <div className="d-flex flex-wrap align-items-center gap-2">
             <button
               type="button"
-              className="btn btn-sm text-white px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5 shadow-sm"
-              style={{ backgroundColor: '#25d366', borderColor: '#25d366', fontSize: '12.5px' }}
+              className="btn btn-sm text-white px-3 py-2 fw-bold d-inline-flex align-items-center gap-2 shadow-sm"
+              style={{ backgroundColor: '#16a34a', borderColor: '#16a34a', fontSize: '12.5px' }}
               title="Send clean formatted bill summary directly on WhatsApp"
               onClick={() => {
                 shareViaWhatsApp({
@@ -966,42 +908,43 @@ export default function MailDispatchModal({
                   clientName,
                   billNumber: activeTemplate === 'ra_bill' ? 'RA Bill' : 'Measurement Abstract',
                   formattedAmount: billAmount ? `₹${Number(billAmount).toLocaleString('en-IN')}` : '',
-                  projectId
+                  publicPdfUrl: projectId ? `${window.location.origin}/pdf/${projectId}` : ''
                 });
               }}
             >
-              <i className="bi bi-whatsapp"></i>
+              <i className="bi bi-whatsapp" />
               <span>Share on WhatsApp</span>
             </button>
 
-            {/* Cancel Button */}
-            <button 
-              type="button" 
-              className="btn btn-sm btn-light border text-slate-700 px-3 py-1.5 fw-semibold shadow-2xs" 
-              style={{ borderColor: '#e2e8f0', fontSize: '12.5px' }}
-              onClick={onClose} 
+            <button
+              type="button"
+              className="btn btn-sm btn-light border px-3 py-2 fw-semibold"
+              style={{ fontSize: '12.5px' }}
+              onClick={onClose}
               disabled={sending}
             >
               Cancel
             </button>
 
-            {/* Primary Dispatch Email Button */}
             <button
               type="button"
-              className="btn btn-sm btn-primary px-3.5 py-1.5 fw-bold d-flex align-items-center gap-2 shadow-sm"
-              style={{ 
-                background: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)', 
+              className="btn btn-sm btn-primary px-3 py-2 fw-bold d-inline-flex align-items-center gap-2 shadow-sm"
+              style={{
+                background: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
                 border: 'none',
-                fontSize: '12.5px' 
+                fontSize: '12.5px'
               }}
               onClick={() => handleSend(false)}
               disabled={sending || toList.length === 0}
+              title={toList.length === 0 ? 'Add at least one recipient email to send' : 'Send official email to client'}
             >
               <Send size={14} className={sending ? 'spin' : ''} />
               <span>
-                {sending 
-                  ? 'Dispatching Email...' 
-                  : `Dispatch Email (${toList.length})`}
+                {sending
+                  ? 'Dispatching Email...'
+                  : toList.length > 0
+                    ? `Send Email (${toList.length}${totalAttachmentsCount > 0 ? ` • ${totalAttachmentsCount} File${totalAttachmentsCount === 1 ? '' : 's'}` : ''})`
+                    : 'Send Email'}
               </span>
             </button>
           </div>

@@ -9,6 +9,7 @@ function Header({
   onToggleBillingMode,
   onResetSheet,
   onExportExcel,
+  onExportCsv,
   onOpenPrintView,
   onAddNewArea,
   onOpenQuickMeasure,
@@ -267,7 +268,7 @@ function Header({
             </label>
 
             <div className="ms-vsep" />
-            <ThemeToggle />
+            <ThemeToggle compact />
             <div className="ms-vsep" />
 
             {/* Profile */}
@@ -371,7 +372,7 @@ function Header({
                 <span> RA BILL</span>
               </span>
             </label>
-            <ThemeToggle />
+            <ThemeToggle compact />
           </div>
         </div>
       </div>
@@ -380,7 +381,7 @@ function Header({
           EXCEL QUICK TOOLS & SETTINGS PANEL (Responsive Grid)
       ══════════════════════════════════════════════════ */}
       {showSettingsPanel && (
-        <div className="ms-tools-panel p-3 bg-white border-bottom shadow-sm">
+        <div className="ms-tools-panel p-3 border-bottom shadow-sm">
           <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
             <div className="d-flex align-items-center gap-2">
               <span className="badge bg-success text-white px-2 py-1 fw-bold">EXCEL TOOLS</span>
@@ -438,6 +439,23 @@ function Header({
                 </div>
               </button>
             </div>
+
+            {/* Export to CSV */}
+            {onExportCsv && (
+              <div className="col-6 col-sm-6 col-md-4 col-lg-3">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm w-100 h-100 p-2.5 rounded-3 text-start shadow-sm d-flex align-items-center gap-2"
+                  onClick={() => { onExportCsv(); setShowSettingsPanel(false); }}
+                >
+                  <i className="bi bi-filetype-csv text-primary fs-4"></i>
+                  <div>
+                    <div className="fw-bold text-dark extra-small">Export CSV</div>
+                    <div className="text-muted" style={{ fontSize: '10px' }}>Download .csv Data</div>
+                  </div>
+                </button>
+              </div>
+            )}
 
             {/* Print / PDF */}
             <div className="col-6 col-sm-6 col-md-4 col-lg-3">

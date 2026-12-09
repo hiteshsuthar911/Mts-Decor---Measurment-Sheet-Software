@@ -2,14 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { login } from '../utils/auth';
+import { getSavedTheme, setAppTheme } from '../utils/theme';
 
 export default function LoginPage() {
   const navigate = useNavigate();
 
-  // Force clean light theme
+  // Force clean light theme on login, restore saved user theme on exit
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', 'light');
-    document.documentElement.setAttribute('data-bs-theme', 'light');
+    setAppTheme('light', { persist: false });
+    return () => {
+      setAppTheme(getSavedTheme(), { persist: false });
+    };
   }, []);
 
   const [emailOrUser, setEmailOrUser] = useState('');

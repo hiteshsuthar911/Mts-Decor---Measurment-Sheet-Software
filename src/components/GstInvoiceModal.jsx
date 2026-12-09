@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { formatNumber, formatCurrency } from '../utils/calculations';
 import { numberToIndianWords } from '../utils/numberToWords';
 import { shareViaWhatsApp } from '../utils/whatsappShare';
 import { getMtsCompanyProfile, fetchMtsCompanyProfile } from '../utils/companyProfile';
+import { buildStructuredExportFileName, printWithFileTitle } from '../utils/exportFileName';
+import { generatePdfBase64FromPages } from '../utils/pdfExport';
 
 export default function GstInvoiceModal({
   show,
@@ -64,6 +66,9 @@ export default function GstInvoiceModal({
       .catch(() => {});
   }, [show]);
 
+  const paperRef = useRef(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
   if (!show || !projectData) return null;
 
   // Calculations
@@ -78,8 +83,35 @@ export default function GstInvoiceModal({
   const totalTax = cgstAmount + sgstAmount + igstAmount;
   const totalInvoiceAmount = Math.round((taxableValue + totalTax) * 100) / 100;
 
+  const invoiceFileName = buildStructuredExportFileName({
+    projectName: header.projectName || 'MTS_Decor_Project',
+    documentType: 'GST_Tax_Invoice',
+    subType: gstRate > 0 ? `GST_${gstRate}pct` : 'Nil_GST',
+    sheetOrBillNo: invoiceNo,
+    date: invoiceDate,
+    extension: 'pdf'
+  });
+
   const handlePrint = () => {
-    window.print();
+    printWithFileTitle(invoiceFileName);
+  };
+
+  const handleDownloadInvoicePdf = async () => {
+    if (!paperRef.current) return;
+    try {
+      setDownloadingPdf(true);
+      const result = await generatePdfBase64FromPages([paperRef.current]);
+      const link = document.createElement('a');
+      link.href = result.dataUri;
+      link.download = invoiceFileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      alert('Failed to download Invoice PDF: ' + (err.message || 'Unknown error'));
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   return (
@@ -87,7 +119,7 @@ export default function GstInvoiceModal({
       <div className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div className="modal-content shadow-lg border-0 rounded-3 overflow-hidden">
           {/* Action Header - Hidden on Print */}
-          <div className="modal-header bg-dark text-white py-2 px-4 d-print-none">
+          <div className="modal-header bg-dark text-white py-2 px-4 d-print-none flex-wrap gap-2">
             <div className="d-flex align-items-center gap-2">
               <i className="bi bi-receipt-cutoff fs-5 text-warning"></i>
               <div>
@@ -95,10 +127,18 @@ export default function GstInvoiceModal({
                 <small className="text-secondary">Compliant with Indian Goods &amp; Services Tax (GST) Act</small>
               </div>
             </div>
-            <div className="d-flex align-items-center gap-2">
+            <div className="d-flex align-items-center gap-2 flex-wrap">
               <button
                 type="button"
-                className="btn btn-sm btn-success fw-bold px-3 shadow-sm d-flex align-items-center gap-1.5"
+                className="btn btn-sm btn-danger fw-bold px-3 shadow-sm d-inline-flex align-items-center gap-1"
+                onClick={handleDownloadInvoicePdf}
+                disabled={downloadingPdf}
+              >
+                <i className="bi bi-file-earmark-pdf-fill"></i> {downloadingPdf ? 'Generating...' : 'Download Invoice PDF'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-success fw-bold px-3 shadow-sm d-inline-flex align-items-center gap-2"
                 onClick={() => {
                   shareViaWhatsApp({
                     projectName: `${header.projectName || 'Project'} — Tax Invoice ${invoiceNo}`,
@@ -113,7 +153,7 @@ export default function GstInvoiceModal({
                 <i className="bi bi-whatsapp"></i> Share on WhatsApp
               </button>
               <button type="button" className="btn btn-sm btn-primary fw-bold px-3 shadow-sm" onClick={handlePrint}>
-                <i className="bi bi-printer me-1"></i> Print / Save Invoice PDF
+                <i className="bi bi-printer me-1"></i> Print
               </button>
               <button type="button" className="btn btn-sm btn-outline-light" onClick={onClose}>
                 Close
@@ -184,7 +224,7 @@ export default function GstInvoiceModal({
 
           {/* Printable Invoice Document Body */}
           <div className="modal-body p-3 p-md-5 bg-light print-modal-body">
-            <div className="bg-white p-4 p-md-5 shadow-sm rounded-1 mx-auto print-page-container" style={{ maxWidth: '900px', border: '1px solid #ccc' }}>
+            <div ref={paperRef} className="bg-white p-4 p-md-5 shadow-sm rounded-1 mx-auto print-page-container" style={{ maxWidth: '900px', border: '1px solid #ccc' }}>
               
               {/* Invoice Top Header */}
               <div className="row g-3 align-items-center pb-3 border-bottom border-2 border-dark mb-3">

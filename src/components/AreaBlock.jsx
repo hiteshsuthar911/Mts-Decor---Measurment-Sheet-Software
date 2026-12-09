@@ -472,7 +472,7 @@ function AreaBlock({
             </button>
             <button
               type="button"
-              className="ent-hdr-btn"
+              className="ent-hdr-btn ent-hdr-btn--clone"
               disabled={readOnly}
               onClick={() => onDuplicateArea(area.id)}
               title="Clone Area"
@@ -491,7 +491,7 @@ function AreaBlock({
             </button>
             <button
               type="button"
-              className="ent-hdr-btn"
+              className="ent-hdr-btn ent-hdr-btn--collapse"
               onClick={() => setIsCollapsed(!isCollapsed)}
               title={isCollapsed ? 'Expand Area Table' : 'Collapse Area Table'}
             >
@@ -1065,29 +1065,30 @@ function AreaBlock({
 
           {/* Site Photo Proof Strip */}
           {Array.isArray(area.photos) && area.photos.length > 0 && (
-            <div className="px-3 py-2 border-top bg-light d-flex flex-wrap align-items-center gap-2">
-              <span className="extra-small fw-bold text-uppercase text-secondary me-1">
+            <div className="mts-photo-strip px-3 py-2 border-top d-flex flex-wrap align-items-center gap-2">
+              <span className="extra-small fw-bold text-uppercase me-1" style={{ color: 'var(--mts-text-muted)' }}>
                 <i className="bi bi-camera-fill text-primary me-1" />Site Photos:
               </span>
               {area.photos.map((photo) => (
-                <div key={photo.id} className="d-flex align-items-center gap-2 bg-white border rounded p-1 shadow-xs" style={{ maxWidth: '240px' }}>
+                <div key={photo.id} className="mts-photo-chip d-flex align-items-center gap-2 border rounded p-1" style={{ maxWidth: '240px' }}>
                   <img
                     src={photo.dataUrl}
                     alt={photo.caption || 'Site Photo'}
                     onClick={() => setPreviewPhoto(photo)}
-                    style={{ width: '44px', height: '44px', objectFit: 'cover', borderRadius: '4px', cursor: 'pointer' }}
+                    style={{ width: '44px', height: '44px', objectFit: 'cover', borderRadius: '6px', cursor: 'pointer' }}
                     title="Click to enlarge"
                   />
                   <div className="flex-grow-1" style={{ minWidth: 0 }}>
                     <input
                       type="text"
-                      className="form-control form-control-sm py-0 px-1 extra-small border-0 bg-light"
+                      className="form-control form-control-sm py-0 px-1 extra-small border-0 bg-transparent"
+                      style={{ color: 'var(--mts-text)' }}
                       value={photo.caption || ''}
                       disabled={readOnly}
                       placeholder="Photo caption..."
                       onChange={(e) => handleUpdatePhotoCaption(photo.id, e.target.value)}
                     />
-                    <div className="text-muted" style={{ fontSize: '9px' }}>
+                    <div style={{ fontSize: '9.5px', color: 'var(--mts-text-muted)' }}>
                       {photo.capturedAt ? new Date(photo.capturedAt).toLocaleDateString('en-IN') : ''}
                       {photo.sizeKB ? ` • ${photo.sizeKB} KB` : ''}
                     </div>
@@ -1112,16 +1113,18 @@ function AreaBlock({
       {/* Photo Preview Lightbox */}
       {previewPhoto && (
         <div
-          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
-          style={{ backgroundColor: 'rgba(0,0,0,0.82)', zIndex: 9999 }}
+          className="mts-modal-backdrop"
+          style={{ zIndex: 9999 }}
           onClick={() => setPreviewPhoto(null)}
         >
-          <div className="bg-white rounded-3 p-2 shadow-lg" style={{ maxWidth: '90vw', maxHeight: '90vh' }} onClick={(e) => e.stopPropagation()}>
-            <div className="d-flex justify-content-between align-items-center px-2 pb-1">
+          <div className="mts-modal-surface p-2" style={{ width: 'auto', maxWidth: '90vw', maxHeight: '90vh' }} onClick={(e) => e.stopPropagation()}>
+            <div className="d-flex justify-content-between align-items-center px-2 pb-2">
               <span className="fw-bold small text-uppercase">{previewPhoto.caption || 'Site Photo Proof'}</span>
-              <button type="button" className="btn btn-sm btn-close" onClick={() => setPreviewPhoto(null)} />
+              <button type="button" className="mts-modal-close" onClick={() => setPreviewPhoto(null)} aria-label="Close photo preview">
+                <i className="bi bi-x-lg" style={{ fontSize: '12px' }} />
+              </button>
             </div>
-            <img src={previewPhoto.dataUrl} alt={previewPhoto.caption || 'Site Photo'} style={{ maxWidth: '85vw', maxHeight: '78vh', objectFit: 'contain' }} />
+            <img src={previewPhoto.dataUrl} alt={previewPhoto.caption || 'Site Photo'} className="rounded-2" style={{ maxWidth: '85vw', maxHeight: '78vh', objectFit: 'contain' }} />
           </div>
         </div>
       )}

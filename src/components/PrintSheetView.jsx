@@ -16,6 +16,8 @@ import { generatePdfBase64FromPages } from '../utils/pdfExport';
 import { savePdfFile } from '../utils/storage';
 import { generateVerificationQRCode } from '../utils/qrCode';
 import { getMtsCompanyProfile } from '../utils/companyProfile';
+import { buildStructuredExportFileName, printWithFileTitle } from '../utils/exportFileName';
+import { exportToExcel, exportToCsv } from '../utils/exportUtils';
 
 // ── Signature Block Component ─────────────────────────────────────────────────
 function SignatureBlock({ signatories, clientApproval, companySignatureUrl }) {
@@ -152,7 +154,57 @@ export default function PrintSheetView({
   const [savePdfProgress, setSavePdfProgress] = useState('');
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
 
-  const handlePrint = () => window.print();
+  const getStructuredFileName = (extension = 'pdf') => {
+    const documentType = viewMode === 'summary'
+      ? (summaryType === 'sheets' ? 'Summary_Sheet_Pages' : 'Summary_Abstract')
+      : viewMode === 'category'
+        ? 'Measurement_Sheet'
+        : showAbstract
+          ? 'Full_Book_And_Abstract'
+          : (raBilling?.enabled ? 'RA_Bill_Book' : 'Full_Measurement_Book');
+
+    return buildStructuredExportFileName({
+      projectName: header.projectName || 'Measurement_Sheet',
+      documentType,
+      category: viewMode === 'category' ? selectedCategory : '',
+      subType: billingMode ? 'With_Rates' : 'Measurements_Only',
+      sheetOrBillNo: raBilling?.enabled ? (raBilling.raBillNumber || header.sheetNo) : header.sheetNo,
+      date: header.date,
+      extension
+    });
+  };
+
+  const handlePrint = () => {
+    printWithFileTitle(getStructuredFileName('pdf'));
+  };
+
+  const handleExportExcelFromPrint = async () => {
+    try {
+      const result = await exportToExcel(
+        { ...projectData, settings: { ...projectData?.settings, taxPercent: taxRate } },
+        billingMode,
+        { mode: viewMode === 'summary' ? 'summary' : 'full' }
+      );
+      setSaveSuccessMsg(`EXCEL EXPORTED: ${result.fileName}`);
+      setTimeout(() => setSaveSuccessMsg(''), 5000);
+    } catch (err) {
+      alert('Failed to export Excel: ' + (err.message || 'Unknown error'));
+    }
+  };
+
+  const handleExportCsvFromPrint = () => {
+    try {
+      const csvFile = exportToCsv(
+        { ...projectData, settings: { ...projectData?.settings, taxPercent: taxRate } },
+        billingMode,
+        { mode: viewMode === 'summary' ? 'summary' : 'full' }
+      );
+      setSaveSuccessMsg(`CSV EXPORTED: ${csvFile}`);
+      setTimeout(() => setSaveSuccessMsg(''), 5000);
+    } catch (err) {
+      alert('Failed to export CSV: ' + (err.message || 'Unknown error'));
+    }
+  };
 
   const handleDirectDownloadPdf = async () => {
     try {
@@ -165,10 +217,7 @@ export default function PrintSheetView({
         throw new Error('No sheet pages found to export');
       }
 
-      const cleanProjectName = (header.projectName || 'MEASUREMENT_SHEET').trim().replace(/[^a-zA-Z0-9_\- ]/g, '_');
-      const dateStr = new Date().toISOString().split('T')[0];
-      const suffix = viewMode === 'summary' ? '_SUMMARY' : (viewMode === 'category' ? `_${selectedCategory.replace(/[^a-zA-Z0-9_\- ]/g, '_')}` : '');
-      const fileName = `${cleanProjectName}${suffix}_${dateStr}.pdf`;
+      const fileName = getStructuredFileName('pdf');
 
       const result = await generatePdfBase64FromPages(Array.from(pageEls), (cur, total) => {
         setSavePdfProgress(`Rendering page ${cur} of ${total}...`);
@@ -181,7 +230,7 @@ export default function PrintSheetView({
       link.click();
       document.body.removeChild(link);
 
-      setSaveSuccessMsg(`OFFICIAL BILL PDF DOWNLOADED (${(result.fileSize / 1024).toFixed(1)} KB)`);
+      setSaveSuccessMsg(`PDF DOWNLOADED: ${fileName} (${(result.fileSize / 1024).toFixed(1)} KB)`);
       setTimeout(() => setSaveSuccessMsg(''), 6000);
     } catch (err) {
       console.error('Download PDF error:', err);
@@ -203,9 +252,7 @@ export default function PrintSheetView({
         throw new Error('No sheet pages found to export');
       }
 
-      const cleanProjectName = (header.projectName || 'MEASUREMENT_SHEET').trim().replace(/[^a-zA-Z0-9_\- ]/g, '_');
-      const dateStr = new Date().toISOString().split('T')[0];
-      const fileName = `${cleanProjectName}_${dateStr}.pdf`;
+      const fileName = getStructuredFileName('pdf');
 
       const result = await generatePdfBase64FromPages(Array.from(pageEls), (cur, total) => {
         setSavePdfProgress(`Rendering page ${cur} of ${total}...`);
@@ -571,7 +618,7 @@ export default function PrintSheetView({
     <div className="print-view-wrapper py-2 py-sm-3 py-md-4 px-1 px-sm-2 px-md-4">
 
       {/* PRINT ACTION BAR — Modern Single-Row Command Bar */}
-      <div className="no-print mb-3 bg-white border rounded-3 shadow-sm" style={{ padding: '10px 14px' }}>
+      <div className="no-print mts-print-toolbar mb-3 bg-white border rounded-3 shadow-sm" style={{ padding: '10px 14px' }}>
         {/* Row 1: View mode + page count + approved badge + export actions */}
         <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
 
@@ -657,6 +704,28 @@ export default function PrintSheetView({
 
           {/* Spacer */}
           <div className="ms-auto d-flex align-items-center gap-2 flex-wrap">
+            {/* Export Excel */}
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-success fw-bold d-inline-flex align-items-center gap-1 px-2"
+              onClick={handleExportExcelFromPrint}
+              style={{ height: '32px', borderRadius: '6px', fontSize: '12px' }}
+              title="Download structured Excel (.xlsx)"
+            >
+              <i className="bi bi-file-earmark-excel-fill"></i><span className="d-none d-sm-inline">Excel</span>
+            </button>
+
+            {/* Export CSV */}
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary fw-bold d-inline-flex align-items-center gap-1 px-2"
+              onClick={handleExportCsvFromPrint}
+              style={{ height: '32px', borderRadius: '6px', fontSize: '12px' }}
+              title="Download structured CSV (.csv)"
+            >
+              <i className="bi bi-filetype-csv"></i><span className="d-none d-sm-inline">CSV</span>
+            </button>
+
             {/* Download PDF */}
             <button
               type="button"

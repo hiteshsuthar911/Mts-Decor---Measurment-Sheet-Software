@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getRateMaster, saveRateMaster, DEFAULT_RATES, importRatesFromJSON } from '../utils/rateMaster';
+import { buildStructuredExportFileName, downloadCsvRows } from '../utils/exportFileName';
 
 const TRADE_TABS = [
   { id: 'ALL', label: 'All Items', icon: 'bi-grid-fill' },
@@ -85,9 +86,57 @@ export default function RateMasterModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `MTS_Decor_Labour_Rates.json`;
+    a.download = buildStructuredExportFileName({
+      projectName: 'MTS_Decor',
+      documentType: 'Rate_List',
+      subType: 'Master_Schedule',
+      extension: 'json'
+    });
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportRateExcel = async () => {
+    const XLSX = await import('xlsx');
+    const rows = Object.entries(rates).map(([cat, val], idx) => ({
+      'SR.': idx + 1,
+      'WORK CATEGORY': cat,
+      'TRADE': val.trade || 'Custom',
+      'UNIT': val.unit || 'SFT',
+      'RATE (INR)': val.rate || 0,
+      'NOTES': val.description || ''
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Rate Master');
+    const fileName = buildStructuredExportFileName({
+      projectName: 'MTS_Decor',
+      documentType: 'Rate_List',
+      subType: 'Master_Schedule',
+      extension: 'xlsx'
+    });
+    XLSX.writeFile(wb, fileName);
+  };
+
+  const handleExportRateCsv = () => {
+    const rows = [
+      ['SR.', 'WORK CATEGORY', 'TRADE', 'UNIT', 'RATE (INR)', 'NOTES'],
+      ...Object.entries(rates).map(([cat, val], idx) => [
+        idx + 1,
+        cat,
+        val.trade || 'Custom',
+        val.unit || 'SFT',
+        val.rate || 0,
+        val.description || ''
+      ])
+    ];
+    const fileName = buildStructuredExportFileName({
+      projectName: 'MTS_Decor',
+      documentType: 'Rate_List',
+      subType: 'Master_Schedule',
+      extension: 'csv'
+    });
+    downloadCsvRows(rows, fileName);
   };
 
   const handleRateChange = (category, val) => {
@@ -270,12 +319,32 @@ export default function RateMasterModal({
 
                   <button
                     type="button"
+                    className="btn btn-sm btn-outline-success d-flex align-items-center gap-1 extra-small px-2 py-1"
+                    onClick={handleExportRateExcel}
+                    title="Download Rate Master as structured Excel (.xlsx)"
+                  >
+                    <i className="bi bi-file-earmark-excel-fill"></i>
+                    <span>Excel</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-info d-flex align-items-center gap-1 extra-small px-2 py-1"
+                    onClick={handleExportRateCsv}
+                    title="Download Rate Master as CSV (.csv)"
+                  >
+                    <i className="bi bi-filetype-csv"></i>
+                    <span>CSV</span>
+                  </button>
+
+                  <button
+                    type="button"
                     className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1 extra-small px-2 py-1"
                     onClick={handleExportJSON}
                     title="Export rate list as JSON backup"
                   >
                     <i className="bi bi-download"></i>
-                    <span>Export</span>
+                    <span>JSON</span>
                   </button>
 
                   <button

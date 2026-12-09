@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { formatNumber, formatCurrency } from '../utils/calculations';
 import { numberToIndianWords } from '../utils/numberToWords';
+import { exportToExcel, exportToCsv } from '../utils/exportUtils';
 
 export default function SummaryDashboard({
   grandTotals: rawTotals,
@@ -84,19 +85,19 @@ export default function SummaryDashboard({
   };
 
   return (
-    <div className="card summary-dashboard shadow-sm border rounded-3 overflow-hidden my-2">
+    <div className="card summary-dashboard shadow-sm border rounded-4 overflow-hidden my-2">
       {/* Top Header & Actions Bar */}
-      <div className="card-header bg-white py-2.5 px-3 px-md-4 border-bottom">
+      <div className="card-header py-3 px-3 px-md-4 border-bottom">
         <div className="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
           <div>
             <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-primary text-white fw-bold px-2 py-0.5" style={{ fontSize: '10px', letterSpacing: '0.4px' }}>ABSTRACT</span>
-              <h6 className="card-title fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+              <span className="badge bg-primary text-white fw-bold px-2 py-1" style={{ fontSize: '10px', letterSpacing: '0.4px' }}>ABSTRACT</span>
+              <h6 className="card-title fw-bold mb-0 d-flex align-items-center gap-2" style={{ color: 'var(--mts-text)' }}>
                 <i className="bi bi-pie-chart-fill text-primary"></i>
                 Measurement Summary &amp; Bill Abstract
               </h6>
             </div>
-            <div className="text-muted extra-small mt-0.5">
+            <div className="extra-small mt-1" style={{ color: 'var(--mts-text-muted)' }}>
               Consolidated measurements, in-place rate editing, and progressive Running Account (RA) billing
             </div>
           </div>
@@ -106,12 +107,11 @@ export default function SummaryDashboard({
             {onOpenAiAudit && (
               <button
                 type="button"
-                className="btn btn-sm btn-outline-warning text-dark fw-bold d-inline-flex align-items-center gap-1 px-2.5 py-1"
-                style={{ fontSize: '11px' }}
+                className="mts-sheet-pill-btn mts-sheet-pill-btn--ai"
                 onClick={onOpenAiAudit}
                 title="Run One-Click AI Audit before sending bill"
               >
-                <i className="bi bi-shield-check text-primary"></i>
+                <i className="bi bi-shield-check"></i>
                 <span>AI Audit</span>
               </button>
             )}
@@ -119,8 +119,7 @@ export default function SummaryDashboard({
             {onOpenSummaryPrint && (
               <button
                 type="button"
-                className="btn btn-sm btn-outline-dark fw-bold d-inline-flex align-items-center gap-1 px-2.5 py-1"
-                style={{ fontSize: '11px' }}
+                className="mts-sheet-pill-btn"
                 onClick={onOpenSummaryPrint}
                 title="Print official A4 Abstract of Measurement"
               >
@@ -128,6 +127,26 @@ export default function SummaryDashboard({
                 <span>Print Abstract</span>
               </button>
             )}
+
+            <button
+              type="button"
+              className="mts-sheet-pill-btn"
+              onClick={() => exportToExcel(projectData, billingMode, { mode: 'summary' })}
+              title="Download structured Summary Roll-Up Excel (.xlsx)"
+            >
+              <i className="bi bi-file-earmark-excel-fill text-success"></i>
+              <span>Excel</span>
+            </button>
+
+            <button
+              type="button"
+              className="mts-sheet-pill-btn"
+              onClick={() => exportToCsv(projectData, billingMode, { mode: 'summary' })}
+              title="Download structured Summary Roll-Up CSV (.csv)"
+            >
+              <i className="bi bi-filetype-csv text-info"></i>
+              <span>CSV</span>
+            </button>
 
             {billingMode && onOpenGstInvoice && (
               <button

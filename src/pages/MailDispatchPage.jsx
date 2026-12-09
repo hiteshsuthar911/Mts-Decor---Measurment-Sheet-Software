@@ -48,6 +48,7 @@ import { EMAIL_TEMPLATES, replacePlaceholders } from '../utils/mailTemplates';
 import { mailApi } from '../utils/mailApi';
 import { getAllProjects, getAllPdfFiles, downloadPdfFromBase64, getPdfFile } from '../utils/storage';
 import { getSession } from '../utils/auth';
+import ThemeToggle from '../components/ThemeToggle';
 
 const PROVIDER_PRESETS = [
   {
@@ -796,11 +797,11 @@ export default function MailDispatchPage() {
   const currentPortalLink = selectedProjectId ? `${window.location.origin}/sign/${selectedProjectId}` : `${window.location.origin}/sign`;
 
   return (
-    <div className="min-vh-100 d-flex flex-column" style={{ backgroundColor: '#f8fafc', color: '#0f172a', fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
+    <div className="mts-mail-studio min-vh-100 d-flex flex-column" style={{ fontFamily: "var(--ms-font-family)" }}>
       
       {/* ── TOP EXECUTIVE ENTERPRISE HEADER ── */}
-      <header className="sticky-top bg-white border-bottom shadow-xs" style={{ borderColor: '#e2e8f0', zIndex: 100 }}>
-        <div className="container-fluid px-4 py-2.5 d-flex align-items-center justify-content-between">
+      <header className="sticky-top mts-mail-header border-bottom" style={{ zIndex: 100 }}>
+        <div className="container-fluid px-4 py-2.5 d-flex align-items-center justify-content-between flex-wrap gap-2">
           
           {/* Brand & Back Button */}
           <div className="d-flex align-items-center gap-3">
@@ -909,13 +910,16 @@ export default function MailDispatchPage() {
             </button>
           </div>
 
-          {/* Right Status Pill */}
-          <div className="d-none d-lg-flex align-items-center gap-2.5 px-3 py-1.5 rounded-pill bg-white border shadow-xs" style={{ borderColor: '#e2e8f0' }}>
-            <span className="d-inline-block rounded-circle" style={{ width: '8px', height: '8px', backgroundColor: '#10b981', boxShadow: '0 0 0 2px rgba(16, 185, 129, 0.2)' }} />
-            <span className="small text-slate-500 fw-bold" style={{ fontSize: '11px' }}>SENDER:</span>
-            <span className="small font-monospace fw-semibold text-slate-900" style={{ fontSize: '12px' }}>
-              {senderEmail || 'hiteshjagdishsuthar@gmail.com'}
-            </span>
+          {/* Right Status Pill & Theme Switch */}
+          <div className="d-none d-lg-flex align-items-center gap-2">
+            <ThemeToggle compact />
+            <div className="d-flex align-items-center gap-2 px-3 py-1.5 rounded-pill border mts-mail-sender-pill" style={{ borderColor: 'var(--mts-border)' }}>
+              <span className="d-inline-block rounded-circle" style={{ width: '8px', height: '8px', backgroundColor: '#10b981', boxShadow: '0 0 0 2px rgba(16, 185, 129, 0.2)' }} />
+              <span className="small text-slate-500 fw-bold" style={{ fontSize: '11px' }}>SENDER:</span>
+              <span className="small font-monospace fw-semibold text-slate-900" style={{ fontSize: '12px' }}>
+                {senderEmail || 'hiteshjagdishsuthar@gmail.com'}
+              </span>
+            </div>
           </div>
         </div>
       </header>
