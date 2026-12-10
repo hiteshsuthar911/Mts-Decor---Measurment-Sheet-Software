@@ -671,6 +671,7 @@ router.post('/engineer-portal/:id/query', async (req, res) => {
         original: c.original || {},
         proposed: c.proposed || {},
         reason: c.reason || '',
+        photoDataUrl: typeof c.photoDataUrl === 'string' && c.photoDataUrl.startsWith('data:image/') ? c.photoDataUrl : '',
         status: 'PENDING'
       }))
     };

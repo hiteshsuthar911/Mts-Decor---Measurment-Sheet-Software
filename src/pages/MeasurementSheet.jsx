@@ -34,6 +34,7 @@ import {
   flushOfflineSyncQueue
 } from '../utils/offlineSync';
 import AppLoader from '../components/AppLoader';
+import CommandPaletteModal from '../components/CommandPaletteModal';
 
 export default function MeasurementSheet() {
   const { projectId } = useParams();
@@ -69,6 +70,7 @@ export default function MeasurementSheet() {
   const [showWhatsAppModal, setShowWhatsAppModal]   = useState(false);
   const [showImporterModal, setShowImporterModal]   = useState(false);
   const [showAiAudit, setShowAiAudit]               = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [notFound, setNotFound]         = useState(false);
   const [fetchError, setFetchError]     = useState('');
@@ -612,15 +614,20 @@ export default function MeasurementSheet() {
     showToast('ACTION RESTORED (REDO)');
   };
 
-  // Keyboard Shortcuts: Ctrl+Z / Cmd+Z (Undo) and Ctrl+Y / Cmd+Shift+Z / Cmd+Y (Redo)
+  // Keyboard Shortcuts: Ctrl+Z / Cmd+Z (Undo), Ctrl+Y / Cmd+Shift+Z / Cmd+Y (Redo), Cmd+K / Ctrl+K (Command Palette)
   useEffect(() => {
-    if (readOnly) return;
-
     const handleKeyDown = (e) => {
       const modKey = e.ctrlKey || e.metaKey;
       if (!modKey) return;
 
       const key = e.key.toLowerCase();
+      if (key === 'k') {
+        e.preventDefault();
+        setShowCommandPalette((prev) => !prev);
+        return;
+      }
+
+      if (readOnly) return;
       if (key === 'z') {
         if (e.shiftKey) {
           // Redo: Ctrl+Shift+Z or Cmd+Shift+Z
@@ -1232,6 +1239,7 @@ export default function MeasurementSheet() {
         clientApproval={projectData?.clientApproval}
         onOpenMailModal={() => setShowMailModal(true)}
         onOpenWhatsAppModal={() => setShowWhatsAppModal(true)}
+        onOpenCommandPalette={() => setShowCommandPalette(true)}
         isSaving={isSaving}
         lastSavedAt={lastSavedAt}
         isPrintView={isPrintView}
@@ -2148,6 +2156,33 @@ export default function MeasurementSheet() {
           />
         )}
       </Suspense>
+
+      <CommandPaletteModal
+        show={showCommandPalette}
+        onClose={() => setShowCommandPalette(false)}
+        pagesList={pagesList}
+        onSelectPage={(pgNum) => {
+          setActiveSection('measurements');
+          setActiveSheetPage(pgNum);
+        }}
+        actions={[
+          { id: 'act-save', group: 'Quick Actions', title: 'Save Project to Cloud', subtitle: 'Sync all measurements immediately', icon: 'bi-cloud-check-fill', run: handleManualSave },
+          { id: 'act-all-sheets', group: 'Navigation', title: 'View All Sheet Pages', subtitle: 'Show every category sequentially', icon: 'bi-collection-fill', run: () => { setActiveSection('measurements'); setActiveSheetPage('ALL'); } },
+          { id: 'act-info', group: 'Navigation', title: '1. Project Info & Metadata', subtitle: 'Contractor, project, sheet & client details', icon: 'bi-card-heading', run: () => setActiveSection('info') },
+          { id: 'act-summary', group: 'Navigation', title: '3. Summary & RA Bill Abstract', subtitle: 'Category roll-up, unit rates & taxes', icon: 'bi-pie-chart-fill', run: () => setActiveSection('summary') },
+          !readOnly && { id: 'act-add-area', group: 'Quick Actions', title: 'Add New Area Block', subtitle: 'Insert a new room / measurement section', icon: 'bi-plus-square-fill', run: () => { handleAddNewArea(); setActiveSection('measurements'); } },
+          { id: 'act-print', group: 'Export & Dispatch', title: 'Open Print / PDF View', subtitle: 'Full book, category filter, or abstract', icon: 'bi-printer-fill', run: () => { setPrintInitialMode(activeSection === 'summary' ? 'summary' : 'full'); setIsPrintView(true); } },
+          { id: 'act-excel', group: 'Export & Dispatch', title: 'Export Structured Excel (.xlsx)', subtitle: 'Measurement Sheet + Summary Roll-Up', icon: 'bi-file-earmark-excel-fill', run: handleExportExcel },
+          { id: 'act-csv', group: 'Export & Dispatch', title: 'Export Structured CSV (.csv)', subtitle: 'Clean spreadsheet-compatible CSV', icon: 'bi-filetype-csv', run: handleExportCsv },
+          { id: 'act-mail', group: 'Export & Dispatch', title: 'Dispatch Email to Client', subtitle: 'Send PDF bill & letterhead email', icon: 'bi-envelope-paper-fill', run: () => setShowMailModal(true) },
+          { id: 'act-wa', group: 'Export & Dispatch', title: 'Send via WhatsApp', subtitle: 'Formatted summary & portal link', icon: 'bi-whatsapp', run: () => setShowWhatsAppModal(true) },
+          { id: 'act-audit', group: 'Review & Tools', title: 'Run Gemini AI Audit', subtitle: 'Detect decimal typos & missing deductions', icon: 'bi-shield-check', run: () => setShowAiAudit(true) },
+          { id: 'act-ratemaster', group: 'Review & Tools', title: 'Open Contractor Rate Master', subtitle: 'Manage standard work rates', icon: 'bi-cash-coin', run: () => setShowRateMaster(true) },
+          { id: 'act-eng', group: 'Review & Tools', title: 'Site Engineer Review & Queries', subtitle: 'Inspect field engineer corrections', icon: 'bi-person-badge-fill', run: () => { fetchEngineerQueries(); setShowEngineerReview(true); } },
+          { id: 'act-approval', group: 'Review & Tools', title: 'Client Digital Sign-Off', subtitle: 'Manage client signature & verification link', icon: 'bi-patch-check-fill', run: () => setShowClientApproval(true) },
+          !readOnly && { id: 'act-field', group: 'Review & Tools', title: 'Open Field Keypad Mode', subtitle: 'Large tape-friendly mobile entry', icon: 'bi-phone-fill', run: () => setShowQuickMeasure(true) },
+        ]}
+      />
 
       {/* ── MOBILE FLOATING ACTION DOCK (Visible on Mobile Screens) ── */}
       {!isPrintView && (

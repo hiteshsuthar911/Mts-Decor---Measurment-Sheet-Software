@@ -39,6 +39,7 @@ function Header({
   clientApproval,
   onOpenMailModal,
   onOpenWhatsAppModal,
+  onOpenCommandPalette = () => {},
 }) {
   const [showDetails, setShowDetails] = useState(true);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
@@ -118,34 +119,33 @@ function Header({
         {/* RIGHT: Action buttons */}
         <div className="ms-tr">
 
-          {/* Save Button — Always Accessible & High Priority */}
+          {/* Group 1: Core Action Pills (Labeled for clarity) */}
           {!readOnly && (
             <button
               className="ms-btn ms-btn-save shadow-sm"
               onClick={onSave}
               disabled={isSaving}
-              title="Save to Cloud"
+              title="Save to Cloud (Ctrl+S / Cmd+S)"
             >
               {isSaving ? <span className="ms-spin ms-spin-sm" /> : <i className="bi bi-cloud-arrow-up-fill" />}
               <span>SAVE</span>
             </button>
           )}
 
-          {/* Field Mode Keypad Button — High Priority for Mobile/Site Measurement */}
           {!readOnly && onOpenQuickMeasure && (
             <button
               type="button"
               className="ms-btn shadow-sm fw-bold d-inline-flex align-items-center gap-1"
               onClick={onOpenQuickMeasure}
-              title="Open Field Mode / Keypad"
+              title="Open Field Mode / Quick Tape Measurement"
               style={{
                 background: 'linear-gradient(135deg, #f5d77f 0%, #d4af37 100%)',
                 color: '#000000',
                 border: 'none',
-                padding: '5px 10px',
-                fontSize: '11px',
+                padding: '6px 10px',
+                fontSize: '11.5px',
                 borderRadius: '8px',
-                fontWeight: 700
+                fontWeight: 700,
               }}
             >
               <i className="bi bi-phone-fill" style={{ fontSize: '12px' }} />
@@ -153,7 +153,6 @@ function Header({
             </button>
           )}
 
-          {/* Add Area Button — Visible on tablet & desktop */}
           {!readOnly && (
             <button
               className="ms-btn ms-btn-add shadow-sm d-none d-sm-inline-flex"
@@ -168,74 +167,103 @@ function Header({
             </button>
           )}
 
-          {/* Undo / Redo — Desktop (>= 1200px) */}
-          {!readOnly && (
-            <div className="d-none d-xl-flex align-items-center gap-1">
-              <button
-                className="ms-btn ms-btn-ghost"
-                onClick={onUndo}
-                disabled={!canUndo}
-                title="Undo (Ctrl+Z / Cmd+Z)"
-                style={{
-                  opacity: canUndo ? 1 : 0.4,
-                  cursor: canUndo ? 'pointer' : 'not-allowed',
-                  padding: '5px 7px',
-                }}
-              >
-                <i className="bi bi-arrow-counterclockwise" style={{ fontSize: '13px' }} />
-              </button>
-              <button
-                className="ms-btn ms-btn-ghost"
-                onClick={onRedo}
-                disabled={!canRedo}
-                title="Redo (Ctrl+Y / Cmd+Y)"
-                style={{
-                  opacity: canRedo ? 1 : 0.4,
-                  cursor: canRedo ? 'pointer' : 'not-allowed',
-                  padding: '5px 7px',
-                }}
-              >
-                <i className="bi bi-arrow-clockwise" style={{ fontSize: '13px' }} />
-              </button>
-            </div>
-          )}
+          <div className="ms-vsep d-none d-md-block" />
 
-          {/* Print — Tablet & Desktop */}
-          <button className="ms-btn ms-btn-ghost d-none d-md-inline-flex" onClick={onOpenPrintView} title={isPrintView ? 'Back to Edit' : 'Print Official Sheet / Download PDF'}>
-            <i className={`bi ${isPrintView ? 'bi-pencil-square text-primary' : 'bi-printer-fill text-secondary'}`} />
-            <span className="d-none d-xxl-inline">{isPrintView ? 'EDIT' : 'PRINT'}</span>
-          </button>
+          {/* Group 2: Compact Icon-Only Strip (History, Exports & Quick Jump) */}
+          <div className="ms-icon-strip d-none d-sm-inline-flex align-items-center">
+            {!readOnly && (
+              <div className="d-none d-xl-inline-flex align-items-center">
+                <button
+                  type="button"
+                  className="ms-icon-btn"
+                  onClick={onUndo}
+                  disabled={!canUndo}
+                  title="Undo (Ctrl+Z / Cmd+Z)"
+                  aria-label="Undo"
+                >
+                  <i className="bi bi-arrow-counterclockwise" />
+                </button>
+                <button
+                  type="button"
+                  className="ms-icon-btn"
+                  onClick={onRedo}
+                  disabled={!canRedo}
+                  title="Redo (Ctrl+Y / Cmd+Y)"
+                  aria-label="Redo"
+                >
+                  <i className="bi bi-arrow-clockwise" />
+                </button>
+                <span className="ms-strip-sep" />
+              </div>
+            )}
 
-          {/* Excel — Tablet & Desktop */}
-          <button className="ms-btn ms-btn-ghost d-none d-md-inline-flex" onClick={onExportExcel} title="Export to Microsoft Excel (.xlsx)">
-            <i className="bi bi-file-earmark-excel-fill" style={{ color: '#107c41', fontSize: '13px' }} />
-            <span className="text-success fw-bold d-none d-xxl-inline">EXCEL</span>
-          </button>
-
-          {/* WhatsApp Bill Dispatch */}
-          {onOpenWhatsAppModal && (
-            <button className="ms-btn ms-btn-ghost d-none d-md-inline-flex" onClick={onOpenWhatsAppModal} title="Share Bill & Measurement Sheet on WhatsApp">
-              <i className="bi bi-whatsapp" style={{ color: '#25d366', fontSize: '13px' }} />
-              <span className="text-success fw-bold d-none d-xxl-inline">WHATSAPP</span>
+            <button
+              type="button"
+              className={`ms-icon-btn d-none d-md-inline-flex ${isPrintView ? 'is-active' : ''}`}
+              onClick={onOpenPrintView}
+              title={isPrintView ? 'Back to Edit Sheet' : 'Print Official Sheet / Download PDF'}
+              aria-label={isPrintView ? 'Back to Edit Sheet' : 'Print Sheet'}
+            >
+              <i className={`bi ${isPrintView ? 'bi-pencil-square text-primary' : 'bi-printer-fill'}`} />
             </button>
-          )}
 
-          {/* Email Bill Dispatch */}
-          {onOpenMailModal && (
-            <button className="ms-btn ms-btn-ghost d-none d-lg-inline-flex" onClick={onOpenMailModal} title="Email this Bill & Measurement Sheet to Client">
-              <i className="bi bi-envelope-paper-fill text-primary" style={{ fontSize: '13px' }} />
-              <span className="text-primary fw-bold d-none d-xxl-inline">EMAIL</span>
+            <button
+              type="button"
+              className="ms-icon-btn d-none d-md-inline-flex"
+              onClick={onExportExcel}
+              title="Export to Microsoft Excel (.xlsx)"
+              aria-label="Export Excel"
+            >
+              <i className="bi bi-file-earmark-excel-fill" style={{ color: '#107c41' }} />
             </button>
-          )}
 
-          {/* PRIMARY SETTINGS / TOOLS BUTTON */}
+            {onOpenWhatsAppModal && (
+              <button
+                type="button"
+                className="ms-icon-btn d-none d-md-inline-flex"
+                onClick={onOpenWhatsAppModal}
+                title="Share Bill & Measurement Sheet on WhatsApp"
+                aria-label="WhatsApp Dispatch"
+              >
+                <i className="bi bi-whatsapp" style={{ color: '#25d366' }} />
+              </button>
+            )}
+
+            {onOpenMailModal && (
+              <button
+                type="button"
+                className="ms-icon-btn d-none d-lg-inline-flex"
+                onClick={onOpenMailModal}
+                title="Email Bill & Measurement Sheet to Client"
+                aria-label="Email Bill"
+              >
+                <i className="bi bi-envelope-paper-fill text-primary" />
+              </button>
+            )}
+
+            <span className="ms-strip-sep d-none d-md-inline-block" />
+
+            <button
+              type="button"
+              className="ms-icon-btn"
+              onClick={onOpenCommandPalette}
+              title="Quick Jump & Actions (⌘K / Ctrl+K)"
+              aria-label="Quick Command Palette"
+            >
+              <i className="bi bi-search text-primary" />
+            </button>
+          </div>
+
+          <div className="ms-vsep d-none d-sm-block" />
+
+          {/* Group 3: Workspace Controls & Settings */}
           <button
             type="button"
             className={`ms-btn ${showSettingsPanel ? 'btn-dark text-white' : 'ms-btn-ghost'} position-relative fw-bold shadow-sm`}
             onClick={() => setShowSettingsPanel(!showSettingsPanel)}
             title="Open all sheet settings, tools & exports"
           >
-            <i className="bi bi-gear-fill text-success" />
+            <i className="bi bi-sliders text-success" />
             <span className="d-none d-sm-inline">TOOLS</span>
             {pendingEngineerQueriesCount > 0 && (
               <span
@@ -249,10 +277,7 @@ function Header({
           </button>
 
           {/* ── DESKTOP SHORTCUTS (Visible on Wide Monitors >= 1200px) ── */}
-          <div className="d-none d-xl-flex align-items-center gap-1">
-            <div className="ms-vsep" />
-
-            {/* RA Bill Toggle */}
+          <div className="d-none d-xl-flex align-items-center gap-1.5">
             <label className="ms-toggle" title="Toggle RA Bill / Rate mode">
               <input
                 type="checkbox"
@@ -269,17 +294,15 @@ function Header({
 
             <div className="ms-vsep" />
             <ThemeToggle compact />
-            <div className="ms-vsep" />
 
-            {/* Profile */}
-            <Link to="/profile" className="ms-btn ms-btn-ghost" title="Profile">
-              <i className="bi bi-person-circle" />
-            </Link>
-
-            {/* Projects */}
-            <Link to="/projects" className="ms-btn ms-btn-ghost" title="My Projects">
-              <i className="bi bi-grid-3x3-gap-fill" />
-            </Link>
+            <div className="ms-icon-strip">
+              <Link to="/profile" className="ms-icon-btn" title="Profile & Company Settings" aria-label="Profile">
+                <i className="bi bi-person-circle" />
+              </Link>
+              <Link to="/projects" className="ms-icon-btn" title="My Projects" aria-label="My Projects">
+                <i className="bi bi-grid-3x3-gap-fill" />
+              </Link>
+            </div>
 
             {/* Logout */}
             <button className="ms-btn ms-btn-logout" onClick={onLogout} title="Logout">
@@ -382,270 +405,305 @@ function Header({
       ══════════════════════════════════════════════════ */}
       {showSettingsPanel && (
         <div className="ms-tools-panel p-3 border-bottom shadow-sm">
-          <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
             <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success text-white px-2 py-1 fw-bold">EXCEL TOOLS</span>
-              <span className="fw-bold text-dark extra-small text-uppercase">
-                All Sheet Settings &amp; Actions
+              <span className="badge bg-success text-white px-2 py-1 fw-bold">WORKSPACE TOOLS</span>
+              <span className="fw-bold extra-small text-uppercase" style={{ color: 'var(--mts-text)' }}>
+                Categorized Sheet Controls &amp; Dispatch
               </span>
             </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-light border py-1 px-2.5 extra-small fw-bold d-flex align-items-center gap-1"
-              onClick={() => setShowSettingsPanel(false)}
-            >
-              <i className="bi bi-x-lg"></i>
-              <span>Close</span>
-            </button>
+            <div className="d-flex align-items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-primary py-1 px-2.5 extra-small fw-bold d-flex align-items-center gap-1"
+                onClick={() => { setShowSettingsPanel(false); onOpenCommandPalette(); }}
+              >
+                <i className="bi bi-search" />
+                <span>Quick Jump</span>
+                <span className="ms-kbd-hint ms-1">⌘K</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary py-1 px-2.5 extra-small fw-bold d-flex align-items-center gap-1"
+                onClick={() => setShowSettingsPanel(false)}
+              >
+                <i className="bi bi-x-lg" />
+                <span>Close</span>
+              </button>
+            </div>
           </div>
 
-          <div className="row g-2 align-items-stretch">
-            {/* RA Bill Mode */}
-            <div className="col-12 col-sm-6 col-md-4 col-lg-3">
-              <div className="p-2.5 border rounded-3 bg-light d-flex align-items-center justify-content-between h-100 shadow-sm">
-                <div>
-                  <div className="extra-small fw-bold text-dark d-flex align-items-center gap-1">
-                    <i className="bi bi-cash-stack text-warning fs-6"></i>
-                    <span>RA Bill / Rates</span>
+          <div className="row g-3 align-items-stretch">
+            {/* Group 1: Export & Client Dispatch */}
+            <div className="col-12 col-lg-4">
+              <div className="mts-tool-group h-100">
+                <div className="mts-tool-group-title">
+                  <i className="bi bi-send-fill text-primary me-1" />
+                  Export &amp; Client Dispatch
+                </div>
+                <div className="row g-2">
+                  <div className="col-6">
+                    <button
+                      type="button"
+                      className="mts-tool-tile"
+                      onClick={() => { onExportExcel(); setShowSettingsPanel(false); }}
+                    >
+                      <i className="bi bi-file-earmark-excel-fill text-success fs-5" />
+                      <div>
+                        <div className="mts-tool-title">Export Excel</div>
+                        <div className="mts-tool-sub">.xlsx Workbook</div>
+                      </div>
+                    </button>
                   </div>
-                  <div className="text-muted" style={{ fontSize: '11px' }}>
-                    {settings.billingMode ? 'Active (Rates & GST enabled)' : 'Measurements Only'}
-                  </div>
-                </div>
-                <div className="form-check form-switch m-0">
-                  <input
-                    className="form-check-input"
-                    type="checkbox"
-                    checked={settings.billingMode}
-                    disabled={readOnly}
-                    onChange={(e) => onToggleBillingMode(e.target.checked)}
-                    style={{ cursor: 'pointer', width: '38px', height: '20px' }}
-                  />
-                </div>
-              </div>
-            </div>
 
-            {/* Export to Excel */}
-            <div className="col-6 col-sm-6 col-md-4 col-lg-3">
-              <button
-                type="button"
-                className="btn btn-outline-success btn-sm w-100 h-100 p-2.5 rounded-3 text-start shadow-sm d-flex align-items-center gap-2"
-                onClick={() => { onExportExcel(); setShowSettingsPanel(false); }}
-              >
-                <i className="bi bi-file-earmark-excel-fill text-success fs-4"></i>
-                <div>
-                  <div className="fw-bold text-dark extra-small">Export Excel</div>
-                  <div className="text-muted" style={{ fontSize: '10px' }}>Download .xlsx Sheet</div>
-                </div>
-              </button>
-            </div>
-
-            {/* Export to CSV */}
-            {onExportCsv && (
-              <div className="col-6 col-sm-6 col-md-4 col-lg-3">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary btn-sm w-100 h-100 p-2.5 rounded-3 text-start shadow-sm d-flex align-items-center gap-2"
-                  onClick={() => { onExportCsv(); setShowSettingsPanel(false); }}
-                >
-                  <i className="bi bi-filetype-csv text-primary fs-4"></i>
-                  <div>
-                    <div className="fw-bold text-dark extra-small">Export CSV</div>
-                    <div className="text-muted" style={{ fontSize: '10px' }}>Download .csv Data</div>
-                  </div>
-                </button>
-              </div>
-            )}
-
-            {/* Print / PDF */}
-            <div className="col-6 col-sm-6 col-md-4 col-lg-3">
-              <button
-                type="button"
-                className="btn btn-outline-secondary btn-sm w-100 h-100 p-2.5 rounded-3 text-start shadow-sm d-flex align-items-center gap-2"
-                onClick={() => { onOpenPrintView(); setShowSettingsPanel(false); }}
-              >
-                <i className={`bi ${isPrintView ? 'bi-pencil-square text-primary' : 'bi-printer-fill text-dark'} fs-4`}></i>
-                <div>
-                  <div className="fw-bold text-dark extra-small">{isPrintView ? 'Edit Sheet' : 'Print / PDF'}</div>
-                  <div className="text-muted" style={{ fontSize: '10px' }}>Official Contractor Bill</div>
-                </div>
-              </button>
-            </div>
-
-            {/* Site Engineer Queries */}
-            {onOpenEngineerReview && (
-              <div className="col-6 col-sm-6 col-md-4 col-lg-3">
-                <button
-                  type="button"
-                  className={`btn ${pendingEngineerQueriesCount > 0 ? 'btn-outline-warning border-warning bg-warning-subtle' : 'btn-outline-primary'} btn-sm w-100 h-100 p-2.5 rounded-3 text-start position-relative shadow-sm d-flex align-items-center gap-2`}
-                  onClick={() => { onOpenEngineerReview(); setShowSettingsPanel(false); }}
-                >
-                  <i className="bi bi-person-badge-fill text-warning fs-4"></i>
-                  <div>
-                    <div className="fw-bold text-dark extra-small">Site Engineer</div>
-                    <div className="text-muted" style={{ fontSize: '10px' }}>
-                      {pendingEngineerQueriesCount > 0 ? `${pendingEngineerQueriesCount} Queries Pending` : 'Review & Queries'}
+                  {onExportCsv && (
+                    <div className="col-6">
+                      <button
+                        type="button"
+                        className="mts-tool-tile"
+                        onClick={() => { onExportCsv(); setShowSettingsPanel(false); }}
+                      >
+                        <i className="bi bi-filetype-csv text-primary fs-5" />
+                        <div>
+                          <div className="mts-tool-title">Export CSV</div>
+                          <div className="mts-tool-sub">Raw Data Sheet</div>
+                        </div>
+                      </button>
                     </div>
-                  </div>
-                  {pendingEngineerQueriesCount > 0 && (
-                    <span className="position-absolute top-0 end-0 badge rounded-pill bg-danger m-1">
-                      {pendingEngineerQueriesCount}
-                    </span>
                   )}
-                </button>
-              </div>
-            )}
 
-            {/* Client Digital Sign-Off */}
-            {onOpenClientApproval && (
-              <div className="col-6 col-sm-6 col-md-4 col-lg-3">
-                <button
-                  type="button"
-                  className={`btn ${clientApproval?.approved ? 'btn-outline-success bg-success-subtle' : 'btn-outline-secondary'} btn-sm w-100 h-100 p-2.5 rounded-3 text-start shadow-sm d-flex align-items-center gap-2`}
-                  onClick={() => { onOpenClientApproval(); setShowSettingsPanel(false); }}
-                >
-                  <i className={`bi ${clientApproval?.approved ? 'bi-patch-check-fill text-success' : 'bi-shield-check text-muted'} fs-4`}></i>
-                  <div>
-                    <div className="fw-bold text-dark extra-small">Client Approval</div>
-                    <div className="text-muted" style={{ fontSize: '10px' }}>
-                      {clientApproval?.approved ? `Approved by ${clientApproval.signerName}` : 'Digital Sign-Off Seal'}
+                  <div className="col-6">
+                    <button
+                      type="button"
+                      className="mts-tool-tile"
+                      onClick={() => { onOpenPrintView(); setShowSettingsPanel(false); }}
+                    >
+                      <i className={`bi ${isPrintView ? 'bi-pencil-square text-primary' : 'bi-printer-fill text-info'} fs-5`} />
+                      <div>
+                        <div className="mts-tool-title">{isPrintView ? 'Edit Sheet' : 'Print / PDF'}</div>
+                        <div className="mts-tool-sub">Official Bill View</div>
+                      </div>
+                    </button>
+                  </div>
+
+                  {onOpenMailModal && (
+                    <div className="col-6">
+                      <button
+                        type="button"
+                        className="mts-tool-tile"
+                        onClick={() => { onOpenMailModal(); setShowSettingsPanel(false); }}
+                      >
+                        <i className="bi bi-envelope-paper-fill text-primary fs-5" />
+                        <div>
+                          <div className="mts-tool-title">Email Bill</div>
+                          <div className="mts-tool-sub">Send PDF Pack</div>
+                        </div>
+                      </button>
+                    </div>
+                  )}
+
+                  {onOpenWhatsAppModal && (
+                    <div className="col-12">
+                      <button
+                        type="button"
+                        className="mts-tool-tile"
+                        onClick={() => { onOpenWhatsAppModal(); setShowSettingsPanel(false); }}
+                      >
+                        <i className="bi bi-whatsapp text-success fs-5" />
+                        <div>
+                          <div className="mts-tool-title">WhatsApp Dispatch</div>
+                          <div className="mts-tool-sub">Instant Bill &amp; Summary Message</div>
+                        </div>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Group 2: Review, Rates & Field */}
+            <div className="col-12 col-lg-4">
+              <div className="mts-tool-group h-100">
+                <div className="mts-tool-group-title">
+                  <i className="bi bi-clipboard2-check-fill text-warning me-1" />
+                  Review, Rates &amp; Field
+                </div>
+                <div className="row g-2">
+                  <div className="col-12">
+                    <div className="mts-tool-tile justify-content-between" style={{ cursor: 'default' }}>
+                      <div className="d-flex align-items-center gap-2">
+                        <i className="bi bi-cash-stack text-warning fs-5" />
+                        <div>
+                          <div className="mts-tool-title">RA Bill / Rates Mode</div>
+                          <div className="mts-tool-sub">
+                            {settings.billingMode ? 'Active — Rates & GST Enabled' : 'Measurements Only'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="form-check form-switch m-0">
+                        <input
+                          className="form-check-input"
+                          type="checkbox"
+                          checked={settings.billingMode}
+                          disabled={readOnly}
+                          onChange={(e) => onToggleBillingMode(e.target.checked)}
+                          style={{ cursor: 'pointer', width: '38px', height: '20px' }}
+                        />
+                      </div>
                     </div>
                   </div>
-                </button>
-              </div>
-            )}
 
-            {/* Contractor Rate Master */}
-            {onOpenRateMaster && (
-              <div className="col-6 col-sm-6 col-md-4 col-lg-3">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary btn-sm w-100 h-100 p-2.5 rounded-3 text-start shadow-sm d-flex align-items-center gap-2"
-                  onClick={() => { onOpenRateMaster(); setShowSettingsPanel(false); }}
-                >
-                  <i className="bi bi-cash-coin text-warning fs-4"></i>
-                  <div>
-                    <div className="fw-bold text-dark extra-small">Rate Master</div>
-                    <div className="text-muted" style={{ fontSize: '10px' }}>Standard Contractor Rates</div>
-                  </div>
-                </button>
-              </div>
-            )}
+                  {onOpenEngineerReview && (
+                    <div className="col-6">
+                      <button
+                        type="button"
+                        className={`mts-tool-tile position-relative ${pendingEngineerQueriesCount > 0 ? 'border-warning' : ''}`}
+                        onClick={() => { onOpenEngineerReview(); setShowSettingsPanel(false); }}
+                      >
+                        <i className="bi bi-person-badge-fill text-warning fs-5" />
+                        <div>
+                          <div className="mts-tool-title">Site Engineer</div>
+                          <div className="mts-tool-sub">
+                            {pendingEngineerQueriesCount > 0 ? `${pendingEngineerQueriesCount} Pending` : 'Review & Portal'}
+                          </div>
+                        </div>
+                        {pendingEngineerQueriesCount > 0 && (
+                          <span className="position-absolute top-0 end-0 badge rounded-pill bg-danger m-1" style={{ fontSize: '9px' }}>
+                            {pendingEngineerQueriesCount}
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                  )}
 
-            {/* WhatsApp Bill Dispatch */}
-            {onOpenWhatsAppModal && (
-              <div className="col-6 col-sm-6 col-md-4 col-lg-3">
-                <button
-                  type="button"
-                  className="btn btn-outline-success btn-sm w-100 h-100 p-2.5 rounded-3 text-start shadow-sm d-flex align-items-center gap-2"
-                  onClick={() => { onOpenWhatsAppModal(); setShowSettingsPanel(false); }}
-                >
-                  <i className="bi bi-whatsapp text-success fs-4"></i>
-                  <div>
-                    <div className="fw-bold text-dark extra-small">WhatsApp Bill</div>
-                    <div className="text-muted" style={{ fontSize: '10px' }}>Instant dispatch via WhatsApp</div>
-                  </div>
-                </button>
-              </div>
-            )}
+                  {onOpenClientApproval && (
+                    <div className="col-6">
+                      <button
+                        type="button"
+                        className={`mts-tool-tile ${clientApproval?.approved ? 'border-success' : ''}`}
+                        onClick={() => { onOpenClientApproval(); setShowSettingsPanel(false); }}
+                      >
+                        <i className={`bi ${clientApproval?.approved ? 'bi-patch-check-fill text-success' : 'bi-shield-check text-muted'} fs-5`} />
+                        <div>
+                          <div className="mts-tool-title">Client Approval</div>
+                          <div className="mts-tool-sub">
+                            {clientApproval?.approved ? clientApproval.signerName : 'Sign-Off Seal'}
+                          </div>
+                        </div>
+                      </button>
+                    </div>
+                  )}
 
-            {/* Email Bill & Document Dispatch */}
-            {onOpenMailModal && (
-              <div className="col-6 col-sm-6 col-md-4 col-lg-3">
-                <button
-                  type="button"
-                  className="btn btn-outline-primary btn-sm w-100 h-100 p-2.5 rounded-3 text-start shadow-sm d-flex align-items-center gap-2"
-                  onClick={() => { onOpenMailModal(); setShowSettingsPanel(false); }}
-                >
-                  <i className="bi bi-envelope-paper-fill text-primary fs-4"></i>
-                  <div>
-                    <div className="fw-bold text-dark extra-small">Email Bill</div>
-                    <div className="text-muted" style={{ fontSize: '10px' }}>Dispatch PDF to Client</div>
-                  </div>
-                </button>
-              </div>
-            )}
+                  {onOpenRateMaster && (
+                    <div className="col-6">
+                      <button
+                        type="button"
+                        className="mts-tool-tile"
+                        onClick={() => { onOpenRateMaster(); setShowSettingsPanel(false); }}
+                      >
+                        <i className="bi bi-cash-coin text-warning fs-5" />
+                        <div>
+                          <div className="mts-tool-title">Rate Master</div>
+                          <div className="mts-tool-sub">Standard Rates</div>
+                        </div>
+                      </button>
+                    </div>
+                  )}
 
-            {/* Mobile Field Mode */}
-            {!readOnly && (
-              <div className="col-6 col-sm-6 col-md-4 col-lg-3">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary btn-sm w-100 h-100 p-2.5 rounded-3 text-start shadow-sm d-flex align-items-center gap-2"
-                  onClick={() => { onOpenQuickMeasure(); setShowSettingsPanel(false); }}
-                >
-                  <i className="bi bi-phone-fill text-info fs-4"></i>
-                  <div>
-                    <div className="fw-bold text-dark extra-small">Field Mode</div>
-                    <div className="text-muted" style={{ fontSize: '10px' }}>Quick Tape Measurement</div>
-                  </div>
-                </button>
+                  {!readOnly && (
+                    <div className="col-6">
+                      <button
+                        type="button"
+                        className="mts-tool-tile"
+                        onClick={() => { onOpenQuickMeasure(); setShowSettingsPanel(false); }}
+                      >
+                        <i className="bi bi-phone-fill text-info fs-5" />
+                        <div>
+                          <div className="mts-tool-title">Field Mode</div>
+                          <div className="mts-tool-sub">Quick Tape Entry</div>
+                        </div>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
+            </div>
 
-            {/* Duplicate Project */}
-            <div className="col-6 col-sm-6 col-md-4 col-lg-3">
-              <button
-                type="button"
-                className="btn btn-outline-secondary btn-sm w-100 h-100 p-2.5 rounded-3 text-start shadow-sm d-flex align-items-center gap-2"
-                onClick={() => { onDuplicateProject(); setShowSettingsPanel(false); }}
-              >
-                <i className="bi bi-files text-secondary fs-4"></i>
+            {/* Group 3: Workbook & Workspace */}
+            <div className="col-12 col-lg-4">
+              <div className="mts-tool-group h-100 d-flex flex-column justify-content-between">
                 <div>
-                  <div className="fw-bold text-dark extra-small">Duplicate File</div>
-                  <div className="text-muted" style={{ fontSize: '10px' }}>Save Project Copy</div>
-                </div>
-              </button>
-            </div>
-
-            {/* Clear All Sheet Data */}
-            {!readOnly && (
-              <div className="col-6 col-sm-6 col-md-4 col-lg-3">
-                <button
-                  type="button"
-                  className="btn btn-outline-danger btn-sm w-100 h-100 p-2.5 rounded-3 text-start shadow-sm d-flex align-items-center gap-2"
-                  onClick={() => { onResetSheet(); setShowSettingsPanel(false); }}
-                >
-                  <i className="bi bi-trash3-fill text-danger fs-4"></i>
-                  <div>
-                    <div className="fw-bold text-danger extra-small">Clear Sheet</div>
-                    <div className="text-muted" style={{ fontSize: '10px' }}>Reset Measurement Rows</div>
+                  <div className="mts-tool-group-title">
+                    <i className="bi bi-grid-1x2-fill text-success me-1" />
+                    Workbook &amp; Workspace
                   </div>
-                </button>
-              </div>
-            )}
+                  <div className="row g-2">
+                    <div className="col-12">
+                      <div className="mts-tool-tile justify-content-between" style={{ cursor: 'default' }}>
+                        <div className="d-flex align-items-center gap-2">
+                          <i className="bi bi-brightness-high-fill text-info fs-5" />
+                          <div>
+                            <div className="mts-tool-title">App Theme</div>
+                            <div className="mts-tool-sub">Light / Dark Mode</div>
+                          </div>
+                        </div>
+                        <ThemeToggle />
+                      </div>
+                    </div>
 
-            {/* App Theme Toggle */}
-            <div className="col-12 col-sm-6 col-md-4 col-lg-3">
-              <div className="p-2.5 border rounded-3 bg-light d-flex align-items-center justify-content-between h-100 shadow-sm">
-                <div className="d-flex align-items-center gap-2">
-                  <i className="bi bi-brightness-high-fill text-secondary fs-4"></i>
-                  <div>
-                    <div className="fw-bold text-dark extra-small">App Theme</div>
-                    <div className="text-muted" style={{ fontSize: '10px' }}>Light / Dark Mode</div>
+                    <div className="col-6">
+                      <button
+                        type="button"
+                        className="mts-tool-tile"
+                        onClick={() => { onDuplicateProject(); setShowSettingsPanel(false); }}
+                      >
+                        <i className="bi bi-files text-primary fs-5" />
+                        <div>
+                          <div className="mts-tool-title">Duplicate File</div>
+                          <div className="mts-tool-sub">Save Copy</div>
+                        </div>
+                      </button>
+                    </div>
+
+                    <div className="col-6">
+                      <Link
+                        to="/projects"
+                        className="mts-tool-tile text-decoration-none"
+                        onClick={() => setShowSettingsPanel(false)}
+                      >
+                        <i className="bi bi-grid-3x3-gap-fill text-primary fs-5" />
+                        <div>
+                          <div className="mts-tool-title">My Projects</div>
+                          <div className="mts-tool-sub">All Sheets</div>
+                        </div>
+                      </Link>
+                    </div>
                   </div>
                 </div>
-                <ThemeToggle />
-              </div>
-            </div>
 
-            {/* My Projects & Logout */}
-            <div className="col-12 col-sm-6 col-md-4 col-lg-3 d-flex gap-2">
-              <Link
-                to="/projects"
-                className="btn btn-light border btn-sm flex-grow-1 d-flex align-items-center justify-content-center gap-1 extra-small fw-bold py-2 shadow-sm"
-              >
-                <i className="bi bi-grid-3x3-gap-fill text-primary"></i>
-                <span>My Projects</span>
-              </Link>
-              <button
-                type="button"
-                className="btn btn-outline-danger btn-sm extra-small fw-bold px-3 py-2 shadow-sm"
-                onClick={onLogout}
-                title="Logout"
-              >
-                <i className="bi bi-box-arrow-right"></i>
-              </button>
+                {/* Separated Destructive / Session Footer */}
+                <div className="d-flex gap-2 pt-2 mt-2 border-top">
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger btn-sm flex-grow-1 extra-small fw-bold d-flex align-items-center justify-content-center gap-1"
+                      onClick={() => { onResetSheet(); setShowSettingsPanel(false); }}
+                    >
+                      <i className="bi bi-trash3-fill" />
+                      <span>Clear Sheet Rows</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-outline-danger btn-sm extra-small fw-bold px-3 d-flex align-items-center gap-1"
+                    onClick={onLogout}
+                    title="Logout"
+                  >
+                    <i className="bi bi-box-arrow-right" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { UNIT_OPTIONS, REMARK_OPTIONS, CATEGORIZED_REMARKS } from '../data/categories';
 import { calculateLineItemTotal, calculateLineItemAmount, formatNumber, formatCurrency, isLengthUnit, isCountUnit } from '../utils/calculations';
 
@@ -20,6 +20,8 @@ function LineItemRow({
   onMoveItemUp,
   onMoveItemDown,
 }) {
+  const [editingCustomRemark, setEditingCustomRemark] = useState(false);
+  const [customRemarkDraft, setCustomRemarkDraft] = useState('');
   const lineTotal = calculateLineItemTotal(item);
   const lineAmount = calculateLineItemAmount(item, lineTotal);
   const isLength = isLengthUnit(item.unit);
@@ -97,49 +99,91 @@ function LineItemRow({
 
       {/* Remark */}
       <td className="xls-cell xls-cell--remark">
-        <div className="xls-remark-wrap">
-          <select
-            className="xls-select xls-select--remark"
-            value={item.remark || ''}
-            onChange={(e) => {
-              if (e.target.value === '__ADD_NEW__') {
-                const custom = window.prompt('Enter custom remark / note:', item.remark || '');
-                if (custom && custom.trim()) handleFieldChange('remark', custom.trim());
-              } else if (e.target.value === 'Other') {
-                const custom = window.prompt('Enter custom remark for Other:', '');
-                handleFieldChange('remark', custom && custom.trim() ? custom.trim() : 'Other');
-              } else {
-                handleFieldChange('remark', e.target.value);
-              }
-            }}
-          >
-            <option value="">Select Remark...</option>
-            {item.remark && !REMARK_OPTIONS.includes(item.remark) && (
-              <option value={item.remark}>{item.remark} (Custom)</option>
-            )}
-            {Object.entries(CATEGORIZED_REMARKS).map(([groupTitle, list]) => (
-              <optgroup key={groupTitle} label={groupTitle}>
-                {list.map((opt) => (
-                  <option key={opt} value={opt}>{opt}</option>
-                ))}
-              </optgroup>
-            ))}
-            <option value="__ADD_NEW__">+ Custom Remark...</option>
-          </select>
-          {item.remark && !REMARK_OPTIONS.includes(item.remark) && (
+        {editingCustomRemark ? (
+          <div className="xls-remark-wrap">
+            <input
+              type="text"
+              autoFocus
+              className="xls-input"
+              style={{ flex: 1, minWidth: '120px' }}
+              placeholder="Enter remark / note..."
+              value={customRemarkDraft}
+              onChange={(e) => setCustomRemarkDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  const clean = customRemarkDraft.trim();
+                  if (clean) handleFieldChange('remark', clean);
+                  setEditingCustomRemark(false);
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setEditingCustomRemark(false);
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="xls-icon-btn text-success"
+              onClick={() => {
+                const clean = customRemarkDraft.trim();
+                if (clean) handleFieldChange('remark', clean);
+                setEditingCustomRemark(false);
+              }}
+              title="Apply remark"
+            >
+              <i className="bi bi-check-lg" />
+            </button>
             <button
               type="button"
               className="xls-icon-btn"
-              onClick={() => {
-                const edited = window.prompt('Edit remark / note:', item.remark);
-                if (edited !== null) handleFieldChange('remark', edited.trim());
-              }}
-              title="Edit custom remark"
+              onClick={() => setEditingCustomRemark(false)}
+              title="Cancel"
             >
-              <i className="bi bi-pencil" />
+              <i className="bi bi-x" />
             </button>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="xls-remark-wrap">
+            <select
+              className="xls-select xls-select--remark"
+              value={item.remark || ''}
+              onChange={(e) => {
+                if (e.target.value === '__ADD_NEW__' || e.target.value === 'Other') {
+                  setCustomRemarkDraft(e.target.value === 'Other' ? '' : (item.remark || ''));
+                  setEditingCustomRemark(true);
+                } else {
+                  handleFieldChange('remark', e.target.value);
+                }
+              }}
+            >
+              <option value="">Select Remark...</option>
+              {item.remark && !REMARK_OPTIONS.includes(item.remark) && (
+                <option value={item.remark}>{item.remark} (Custom)</option>
+              )}
+              {Object.entries(CATEGORIZED_REMARKS).map(([groupTitle, list]) => (
+                <optgroup key={groupTitle} label={groupTitle}>
+                  {list.map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </optgroup>
+              ))}
+              <option value="__ADD_NEW__">+ Custom Remark...</option>
+            </select>
+            {item.remark && !REMARK_OPTIONS.includes(item.remark) && (
+              <button
+                type="button"
+                className="xls-icon-btn"
+                onClick={() => {
+                  setCustomRemarkDraft(item.remark || '');
+                  setEditingCustomRemark(true);
+                }}
+                title="Edit custom remark"
+              >
+                <i className="bi bi-pencil" />
+              </button>
+            )}
+          </div>
+        )}
       </td>
 
       {/* Unit */}

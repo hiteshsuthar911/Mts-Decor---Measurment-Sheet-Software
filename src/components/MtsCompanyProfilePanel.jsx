@@ -74,8 +74,8 @@ export default function MtsCompanyProfilePanel({ showToast }) {
   };
 
   return (
-    <div className="card border-0 shadow-sm">
-      <div className="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+    <div className="card border shadow-sm" style={{ background: 'var(--mts-surface)' }}>
+      <div className="card-header border-bottom py-3 d-flex justify-content-between align-items-center" style={{ background: 'var(--mts-surface)' }}>
         <div>
           <h6 className="fw-bolder text-uppercase mb-0">
             <i className="bi bi-building-fill-gear text-primary me-2"></i>
@@ -250,7 +250,7 @@ export default function MtsCompanyProfilePanel({ showToast }) {
               )}
             </div>
             {form.signatureDataUrl && (
-              <div className="mt-2 p-2 border rounded bg-light d-inline-block">
+              <div className="mt-2 p-2 border rounded bg-body-tertiary d-inline-block">
                 <img src={form.signatureDataUrl} alt="Authorized Signature" style={{ maxHeight: '56px', objectFit: 'contain' }} />
               </div>
             )}

@@ -364,7 +364,23 @@ export default function SiteEngineerReviewModal({
                                       </div>
                                     </td>
                                     <td className="fst-italic text-secondary">
-                                      {change.reason || '—'}
+                                      <div>{change.reason || '—'}</div>
+                                      {change.photoDataUrl && (
+                                        <a
+                                          href={change.photoDataUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="d-inline-block mt-1"
+                                          title="Open attached site photo"
+                                        >
+                                          <img
+                                            src={change.photoDataUrl}
+                                            alt="Engineer site evidence"
+                                            className="rounded border"
+                                            style={{ maxHeight: '52px', maxWidth: '88px', objectFit: 'cover' }}
+                                          />
+                                        </a>
+                                      )}
                                     </td>
                                   </tr>
                                 ))}

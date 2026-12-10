@@ -70,6 +70,8 @@ function AreaBlock({
     } catch {}
   };
   const [customCategories, setCustomCategories] = useState(getCachedCustomCategories);
+  const [inlineCustomMode, setInlineCustomMode] = useState(null); // 'room' | 'category' | null
+  const [inlineCustomDraft, setInlineCustomDraft] = useState('');
 
   const allCategories = useMemo(() => {
     const list = [...WORK_CATEGORIES];
@@ -111,8 +113,8 @@ function AreaBlock({
   };
 
   const handlePromptAddCategory = () => {
-    const entered = window.prompt('Enter new Work Category / Detail name:');
-    if (entered) handleAddCustomCategory(entered);
+    setInlineCustomDraft('');
+    setInlineCustomMode('category');
   };
 
   const [customRooms, setCustomRooms] = useState(getCachedCustomRooms);
@@ -133,17 +135,32 @@ function AreaBlock({
   }, [customRooms]);
 
   const handlePromptAddRoom = () => {
-    const entered = window.prompt('Enter new Description (e.g. Design Wall Tiles, Italian Marble):');
-    if (!entered || !entered.trim()) return;
-    const trimmed = entered.trim();
-    if (!allRooms.includes(trimmed)) {
-      const updated = [...customRooms, trimmed];
-      setCustomRooms(updated);
-      try {
-        localStorage.setItem('mts_custom_rooms', JSON.stringify(updated));
-      } catch {}
+    setInlineCustomDraft('');
+    setInlineCustomMode('room');
+  };
+
+  const handleApplyInlineCustom = (e) => {
+    e?.preventDefault();
+    const trimmed = inlineCustomDraft.trim();
+    if (!trimmed) {
+      setInlineCustomMode(null);
+      return;
     }
-    handleFieldChange('room', trimmed);
+    if (inlineCustomMode === 'category') {
+      handleAddCustomCategory(trimmed);
+    } else if (inlineCustomMode === 'room') {
+      if (!allRooms.includes(trimmed)) {
+        const updated = [...customRooms, trimmed];
+        cachedCustomRooms = updated;
+        setCustomRooms(updated);
+        try {
+          localStorage.setItem('mts_custom_rooms', JSON.stringify(updated));
+        } catch {}
+      }
+      handleFieldChange('room', trimmed);
+    }
+    setInlineCustomMode(null);
+    setInlineCustomDraft('');
   };
 
   const totals = calculateAreaTotals(area);
@@ -596,6 +613,44 @@ function AreaBlock({
           </div>
         </div>
       </div>
+
+      {/* Inline Add Custom Room / Category Prompt Row (replaces browser alert/prompt) */}
+      {!isCollapsed && inlineCustomMode && (
+        <form
+          onSubmit={handleApplyInlineCustom}
+          className="px-3 py-2 border-bottom d-flex flex-wrap gap-2 align-items-center"
+          style={{ backgroundColor: 'var(--mts-accent-soft)', borderColor: 'var(--mts-accent-border)' }}
+        >
+          <span className="fw-bold" style={{ fontSize: '11px', color: 'var(--mts-accent)' }}>
+            {inlineCustomMode === 'room' ? 'New Custom Room / Area:' : 'New Custom Work Category:'}
+          </span>
+          <input
+            type="text"
+            autoFocus
+            className="form-control form-control-sm"
+            style={{ fontSize: '12px', maxWidth: '280px' }}
+            placeholder={inlineCustomMode === 'room' ? 'e.g. Master Bathroom Niche, Foyer' : 'e.g. Italian Marble Dado, Acoustic Panel'}
+            value={inlineCustomDraft}
+            onChange={(e) => setInlineCustomDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setInlineCustomMode(null);
+                setInlineCustomDraft('');
+              }
+            }}
+          />
+          <button type="submit" className="btn btn-primary btn-xs px-2 py-1 fw-bold">
+            Apply
+          </button>
+          <button
+            type="button"
+            className="btn btn-light border btn-xs px-2 py-1"
+            onClick={() => { setInlineCustomMode(null); setInlineCustomDraft(''); }}
+          >
+            Cancel
+          </button>
+        </form>
+      )}
 
       {/* Custom Name Prompt Row if 'Other' selected */}
       {!isCollapsed && (area.room === 'Other' || area.parentCategory === 'Other') && (

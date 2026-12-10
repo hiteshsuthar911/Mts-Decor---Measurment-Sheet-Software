@@ -30,19 +30,24 @@ It streamlines on-site dimensional measuring, area computations, deduction handl
 * **Haptic Touch**: Real-time vibration feedback for keypresses and saves.
 
 ### 2. 📊 Location & Work Measurement Sheets
-* **Multi-Area Hierarchy**: Group measurements by Floor, Flat / Unit Number, and Room / Location.
+* **Multi-Area Hierarchy**: Group measurements by Floor, Flat / Unit Number, and Room / Location with inline custom room/category/remark entry.
 * **Formula Automation**: Real-time calculation of Area (`Length × Height/Width × Qty`), Running Length (`Qty × Length`), and Counts (`Qty`).
-* **Deduction Engine**: Accurate subtractions for doors, windows, beams, and columns with automated gross vs. net area roll-ups.
+* **Multi-Floor Fast Replicator**: Interactive two-pane floor duplicator supporting row-by-row source filtering, Ground + 1st–30th floors, skeleton-only mode, `2nd Floor` / `Floor 2` formatting, duplicate-floor conflict checks, and live net quantity previews.
+* **Command Palette (`⌘K` / `Ctrl+K`) & Hybrid Toolbar**: Instant page/action launcher (`⌘K`), categorized executive Tools drawer, grouped borderless icon strip, active-row focus highlighting, and Light/Dark theme support.
+* **Site Photo Proof & Offline Sync Queue**: Attach compressed site photos directly to areas or engineer queries, with local IndexedDB queueing when offline.
 * **1-Second Real-Time Cloud Save**: Automatic debounced background persistence to MongoDB Atlas.
 
-### 3. 💰 RA Bill & Rates Engine
+### 3. 💰 RA Bill, Rates & Client Approval
 * **Interim Payment Certificates (IPC / RA Bills)**: Toggle between pure Measurement Sheet Mode and Billing Mode with one click.
-* **Rates & Item Amounts**: Auto-calculates Line Item Amount (`Quantity × Rate`), Gross Bill, Deductions, Subtotals, and GST/Tax percentages.
-* **Executive Summary Dashboard**: Instant roll-up breakdowns grouped by Work Category, Unit, and Floor.
+* **Company Profile & GST Invoices**: Centralized MTS Decor company profile (GSTIN, bank details, signatory stamp, optional Gemini API key) shared across printouts and invoices via Profile & Admin views.
+* **Site Engineer Review Portal**: Dedicated mobile-friendly portal with PIN protection, before/proposed quantity diff calculations, net deltas, and optional compressed site photo evidence.
+* **Rates, BOQ Variance & AI Audit**: Auto-calculates line amounts (`Quantity × Rate`), subtotal/GST breakdowns, BOQ vs. executed variance, and AI/rule-based measurement auditing.
 
-### 4. 📄 Client-Ready Exporting
-* **Multi-Sheet Excel Export (`.xlsx`)**: Generates formatted workbooks with formulas, headers, contractor details, and summaries.
-* **Contractor Print / PDF View**: Clean, high-contrast, paper-optimized layout with company headers, verification signatures, and notes.
+### 4. 📄 Client Dispatch & Structured Exporting
+* **Structured File Naming**: Consistent project/date/type filenames across `.xlsx`, `.csv`, and `.pdf` exports.
+* **Multi-Sheet Excel & CSV Export**: Generates formatted Excel workbooks with formulas and raw CSV sheets.
+* **Email & WhatsApp Dispatch**: Send formatted bills and PDFs directly via Mail Dispatch (`@` SMTP/API) or WhatsApp Web message templates.
+* **Contractor Print / PDF View**: High-contrast, paper-optimized layout with QR verification, company headers, and sign-off seals.
 
 ### 5. 🔒 Enterprise-Grade Security & 2FA
 * **Two-Step Verification**: Secure 6-digit PIN verification system for sensitive edits.
@@ -72,14 +77,14 @@ It streamlines on-site dimensional measuring, area computations, deduction handl
 
 | Layer | Technology |
 | :--- | :--- |
-| **Frontend** | React 19, Vite, Bootstrap 5, Bootstrap Icons |
+| **Frontend** | React 19, Vite, Bootstrap 5, Bootstrap Icons, Astro (Branding Site) |
 | **Routing** | React Router DOM v7 (SPA HTML5 History & Electron Hash) |
 | **Backend API** | Node.js, Express 4, RESTful Architecture |
 | **Database** | MongoDB Atlas Cloud (Mongoose ODM) |
 | **Cloud Storage** | Google Drive API v3 (Service Account integration) |
 | **Security & 2FA** | Cloudflare Turnstile, JWT, Bcrypt, Helmet, Express Rate Limit |
 | **Desktop Wrapper**| Electron 44, Electron Builder |
-| **Export Engines** | SheetJS (XLSX), Native Browser Print CSS Engine |
+| **Export Engines** | SheetJS (XLSX), jsPDF, html2canvas, Structured CSV & Print CSS Engine |
 | **Hosting & CI** | Render (PaaS Web Service), GitHub Actions |
 
 ---
@@ -115,27 +120,34 @@ It streamlines on-site dimensional measuring, area computations, deduction handl
 │   └── index.js                  # Express server entrypoint
 ├── src/
 │   ├── components/
-│   │   ├── Header.jsx            # Action ribbon, project metadata & mode toggles
-│   │   ├── QuickMeasureModal.jsx # One-handed Mobile Field Mode & large keypad
-│   │   ├── AreaBlock.jsx         # Location & Room measurement blocks
-│   │   ├── LineItemRow.jsx       # Individual dimension & calculation rows
-│   │   ├── QuickStatsBar.jsx     # Top KPI metric cards
-│   │   ├── SummaryDashboard.jsx  # Roll-up breakdown cards (Category/Unit/Floor)
-│   │   ├── PrintSheetView.jsx    # Contractor PDF printable format
-│   │   └── VerifyModal.jsx       # 2FA 6-digit PIN verification modal
+│   │   ├── Header.jsx                   # Hybrid grouped toolbar, project metadata & Tools drawer
+│   │   ├── CommandPaletteModal.jsx      # ⌘K / Ctrl+K quick sheet & action launcher
+│   │   ├── MultiFloorReplicateModal.jsx # Two-pane multi-floor replicator with live preview
+│   │   ├── QuickMeasureModal.jsx        # One-handed Mobile Field Mode & large keypad
+│   │   ├── AreaBlock.jsx                # Location, photo proof & inline room/category blocks
+│   │   ├── LineItemRow.jsx              # Individual dimension rows & inline remark entry
+│   │   ├── MtsCompanyProfilePanel.jsx   # Master GSTIN, bank & signature profile settings
+│   │   ├── SiteEngineerReviewModal.jsx  # Contractor review modal with photo evidence view
+│   │   ├── QuickStatsBar.jsx            # Top KPI metric cards
+│   │   ├── SummaryDashboard.jsx         # Roll-up breakdown cards (Category/Unit/Floor)
+│   │   ├── PrintSheetView.jsx           # Contractor PDF printable format
+│   │   └── VerifyModal.jsx              # 2FA 6-digit PIN verification modal
 │   ├── pages/
-│   │   ├── LoginPage.jsx         # Cloudflare Turnstile + rotating founder carousel
-│   │   ├── ProjectsPage.jsx      # Project list & creation
-│   │   ├── MeasurementSheet.jsx  # Full measurement workbook interface
-│   │   ├── AdminPanel.jsx        # Admin controls, Drive sync & user accounts
-│   │   └── ProfilePage.jsx       # User profile & security settings
+│   │   ├── LoginPage.jsx                # Cloudflare Turnstile + rotating founder carousel
+│   │   ├── ProjectsPage.jsx             # Project folders, filters & workspace cards
+│   │   ├── MeasurementSheet.jsx         # Full measurement workbook & ⌘K shortcuts
+│   │   ├── SiteEngineerPortal.jsx       # On-site engineer verification & query portal
+│   │   ├── AdminPanel.jsx               # Admin controls, Drive sync & user accounts
+│   │   └── ProfilePage.jsx              # User profile, company settings & security
 │   ├── utils/
-│   │   ├── api.js                # Universal fetch API wrapper
-│   │   ├── calculations.js       # Quantity & billing calculation engine
-│   │   ├── exportUtils.js        # Excel (.xlsx) workbook builder
-│   │   └── storage.js            # API storage helpers
-│   ├── App.jsx                   # Role-based route guard
-│   └── main.jsx                  # Application root
+│   │   ├── api.js                       # Universal fetch API wrapper
+│   │   ├── calculations.js              # Quantity & billing calculation engine
+│   │   ├── exportUtils.js               # Structured Excel (.xlsx) & CSV exporters
+│   │   ├── imageCompress.js             # Client-side photo compression for site evidence
+│   │   └── storage.js                   # API & offline queue storage helpers
+│   ├── App.jsx                          # Role-based route guard
+│   └── main.jsx                         # Application root
+├── website/                             # Astro public branding & showcase site (`/branding`)
 ├── package.json
 └── vite.config.js
 ```
