@@ -1,6 +1,34 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import QRCode from 'qrcode';
+import {
+  HardHat,
+  X,
+  Inbox,
+  Share2,
+  RefreshCw,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Copy,
+  Check,
+  KeyRound,
+  Shuffle,
+  ExternalLink,
+  MessageCircle,
+  Search,
+  ArrowRight,
+  Camera,
+  ShieldCheck,
+  QrCode
+} from 'lucide-react';
 import { getPublicOrigin } from '../utils/api';
+
+function getInitials(name = '') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'SE';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export default function SiteEngineerReviewModal({
   show,
@@ -13,21 +41,23 @@ export default function SiteEngineerReviewModal({
   onUpdateEngineerPin
 }) {
   const [activeTab, setActiveTab] = useState('queries'); // 'queries' | 'share'
-  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'COMMITTED'
+  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'COMMITTED' | 'REJECTED'
+  const [querySearch, setQuerySearch] = useState('');
   const [copied, setCopied] = useState(false);
   const [copiedPin, setCopiedPin] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
-  const [pinSaved, setPinSaved] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [pinSaved, setPinSaved] = useState(false);
 
-  // Default distinct fallback engineer passcode: 'E' + last 3 characters of project ID
   const rawId = String(projectId || '');
   const defaultEngineerPin = rawId.length >= 4 ? `E${rawId.slice(-4, -1).toUpperCase()}` : 'ENG1';
   const [engineerPin, setEngineerPin] = useState('');
 
   const queries = Array.isArray(projectData?.engineerQueries) ? projectData.engineerQueries : [];
   const pendingCount = queries.filter(q => q.status === 'PENDING').length;
+  const committedCount = queries.filter(q => q.status === 'COMMITTED').length;
+  const rejectedCount = queries.filter(q => q.status === 'REJECTED').length;
 
   const origin = getPublicOrigin();
   const portalUrl = `${origin}/engineer/${projectId}`;
@@ -48,12 +78,40 @@ export default function SiteEngineerReviewModal({
   useEffect(() => {
     if (show && portalUrl) {
       QRCode.toDataURL(portalUrl, {
-        width: 150,
+        width: 170,
         margin: 1,
         color: { dark: '#0f172a', light: '#ffffff' }
       }).then(url => setQrDataUrl(url)).catch(() => {});
     }
   }, [show, portalUrl]);
+
+  useEffect(() => {
+    if (!show) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [show, onClose]);
+
+  const filteredQueries = useMemo(() => {
+    const qLower = querySearch.trim().toLowerCase();
+    return queries.filter(q => {
+      if (statusFilter !== 'ALL' && q.status !== statusFilter) return false;
+      if (!qLower) return true;
+      const inHeader =
+        (q.engineerName || '').toLowerCase().includes(qLower) ||
+        (q.engineerRole || '').toLowerCase().includes(qLower) ||
+        (q.overallNote || '').toLowerCase().includes(qLower);
+      const inChanges = (q.changes || []).some(
+        c =>
+          (c.areaLabel || '').toLowerCase().includes(qLower) ||
+          (c.itemRemark || '').toLowerCase().includes(qLower) ||
+          (c.reason || '').toLowerCase().includes(qLower)
+      );
+      return inHeader || inChanges;
+    });
+  }, [queries, statusFilter, querySearch]);
 
   if (!show) return null;
 
@@ -72,7 +130,7 @@ export default function SiteEngineerReviewModal({
     const cleanPin = engineerPin.trim();
     onUpdateEngineerPin(cleanPin || null);
     setPinSaved(true);
-    setTimeout(() => setPinSaved(false), 2000);
+    setTimeout(() => setPinSaved(false), 2200);
   };
 
   const handleGenerateRandomPin = () => {
@@ -85,7 +143,7 @@ export default function SiteEngineerReviewModal({
     if (onUpdateEngineerPin) {
       onUpdateEngineerPin(rnd);
       setPinSaved(true);
-      setTimeout(() => setPinSaved(false), 2000);
+      setTimeout(() => setPinSaved(false), 2200);
     }
   };
 
@@ -114,447 +172,683 @@ export default function SiteEngineerReviewModal({
 
   const handleWhatsAppShare = () => {
     const projName = projectData?.header?.projectName || projectData?.name || 'Measurement Sheet';
-    const text = `Hello Engineer, please review the measurement sheet for "${projName}" on site and submit any queries/corrections here:\n${portalUrl}\n\n🔐 Site Engineer Passcode: ${engineerPin}\n(Case-sensitive passcode for engineer site access)`;
+    const text = `Hello Engineer, please review the measurement sheet for "${projName}" on site and submit any queries/corrections here:\n${portalUrl}\n\n🔐 Site Engineer Passcode: ${engineerPin}\n(Case-insensitive passcode for engineer site access)`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
 
-  const filteredQueries = queries.filter(q => {
-    if (statusFilter === 'ALL') return true;
-    return q.status === statusFilter;
-  });
+  const clientPinDisplay = projectData?.signPortalPin || String(projectId).slice(-4).toUpperCase();
 
   return (
-    <div
-      className="modal show d-block"
-      tabIndex="-1"
-      style={{ backgroundColor: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(3px)', zIndex: 1060 }}
-    >
-      <div className="modal-dialog modal-dialog-centered modal-xl">
-        <div className="modal-content shadow-lg border-0 rounded-4 overflow-hidden">
-          {/* Header */}
-          <div className="modal-header bg-dark text-white py-3 px-4">
-            <div className="d-flex align-items-center gap-2">
-              <div
-                className="d-flex align-items-center justify-content-center rounded-3 bg-warning text-dark"
-                style={{ width: '38px', height: '38px' }}
-              >
-                <i className="bi bi-person-badge-fill fs-5"></i>
-              </div>
-              <div>
-                <h5 className="modal-title fw-bold mb-0">Site Engineer Review &amp; Queries</h5>
-                <p className="extra-small text-white-50 mb-0">
-                  Review on-site measurement corrections and commit approved updates directly into the sheet
-                </p>
-              </div>
+    <div className="mts-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Site Engineer Review and Queries">
+      <div
+        className="mts-modal-surface"
+        style={{
+          maxWidth: '1080px',
+          maxHeight: '92vh',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Executive Header */}
+        <div className="mts-modal-header d-flex align-items-center justify-content-between gap-3 flex-wrap">
+          <div className="d-flex align-items-center gap-3 min-w-0">
+            <div
+              className="mts-modal-icon-badge"
+              style={{
+                background: 'rgba(245, 158, 11, 0.14)',
+                color: '#d97706',
+                border: '1px solid rgba(245, 158, 11, 0.28)'
+              }}
+            >
+              <HardHat size={20} />
             </div>
-            <button type="button" className="btn-close btn-close-white" onClick={onClose}></button>
+            <div className="min-w-0">
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <h5 className="fw-bold mb-0" style={{ fontSize: '16px', letterSpacing: '-0.01em' }}>
+                  Site Engineer Review &amp; Queries
+                </h5>
+                {pendingCount > 0 ? (
+                  <span
+                    className="badge rounded-pill fw-bold"
+                    style={{
+                      fontSize: '10.5px',
+                      background: 'rgba(245, 158, 11, 0.16)',
+                      color: '#b45309',
+                      border: '1px solid rgba(245, 158, 11, 0.35)'
+                    }}
+                  >
+                    {pendingCount} Pending Review
+                  </span>
+                ) : (
+                  <span
+                    className="badge rounded-pill fw-semibold"
+                    style={{
+                      fontSize: '10.5px',
+                      background: 'var(--mts-surface-muted)',
+                      color: 'var(--mts-text-muted)',
+                      border: '1px solid var(--mts-border)'
+                    }}
+                  >
+                    {queries.length} Logged
+                  </span>
+                )}
+              </div>
+              <p className="mb-0 extra-small" style={{ color: 'var(--mts-text-muted)' }}>
+                Inspect site corrections sent from the field and commit updates straight into your sheet
+              </p>
+            </div>
           </div>
 
-          {/* Navigation Tabs */}
-          <div className="bg-light border-bottom px-4 pt-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <ul className="nav nav-tabs border-bottom-0">
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-bold px-3 py-2 ${activeTab === 'queries' ? 'active text-primary bg-white' : 'text-secondary'}`}
-                  onClick={() => setActiveTab('queries')}
-                >
-                  <i className="bi bi-inbox-fill me-1"></i>
-                  Site Queries Inbox
-                  {pendingCount > 0 && (
-                    <span className="badge bg-danger ms-2 rounded-pill">{pendingCount} PENDING</span>
-                  )}
-                </button>
-              </li>
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-bold px-3 py-2 ${activeTab === 'share' ? 'active text-primary bg-white' : 'text-secondary'}`}
-                  onClick={() => setActiveTab('share')}
-                >
-                  <i className="bi bi-share-fill me-1"></i>
-                  Share Portal Link with Engineer
-                </button>
-              </li>
-            </ul>
+          <div className="d-flex align-items-center gap-2">
+            {onRefresh && (
+              <button
+                type="button"
+                className="btn btn-sm d-inline-flex align-items-center gap-1.5 fw-semibold px-3"
+                style={{
+                  background: 'var(--mts-surface-muted)',
+                  color: 'var(--mts-text)',
+                  border: '1px solid var(--mts-border)',
+                  borderRadius: '10px',
+                  fontSize: '12px'
+                }}
+                onClick={handleManualRefresh}
+                disabled={isRefreshing}
+                title="Check for newly submitted site queries"
+              >
+                <RefreshCw size={13} className={isRefreshing ? 'spin' : ''} />
+                <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
+              </button>
+            )}
+            <button type="button" className="mts-modal-close" onClick={onClose} aria-label="Close">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
 
-            {activeTab === 'queries' && (
-              <div className="d-flex align-items-center gap-1 pb-1">
-                {onRefresh && (
+        {/* Sub-bar: Segmented Tabs + Status Filters */}
+        <div
+          className="px-3 px-md-4 py-2.5 d-flex flex-wrap align-items-center justify-content-between gap-2"
+          style={{
+            background: 'var(--mts-surface)',
+            borderBottom: '1px solid var(--mts-border)'
+          }}
+        >
+          <div className="mts-seg-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'queries'}
+              className={`mts-seg-tab ${activeTab === 'queries' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('queries')}
+            >
+              <Inbox size={14} />
+              <span>Site Queries Inbox</span>
+              {pendingCount > 0 && (
+                <span className="badge rounded-pill bg-danger text-white" style={{ fontSize: '10px', padding: '2px 6px' }}>
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'share'}
+              className={`mts-seg-tab ${activeTab === 'share' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('share')}
+            >
+              <Share2 size={14} />
+              <span>Share Portal &amp; PIN</span>
+            </button>
+          </div>
+
+          {activeTab === 'queries' && queries.length > 0 && (
+            <div className="d-flex flex-wrap align-items-center gap-1.5">
+              <button
+                type="button"
+                className={`mts-pill-filter ${statusFilter === 'ALL' ? 'is-active' : ''}`}
+                onClick={() => setStatusFilter('ALL')}
+              >
+                All ({queries.length})
+              </button>
+              <button
+                type="button"
+                className={`mts-pill-filter ${statusFilter === 'PENDING' ? 'is-active' : ''}`}
+                onClick={() => setStatusFilter('PENDING')}
+              >
+                <Clock size={11} />
+                Pending ({pendingCount})
+              </button>
+              <button
+                type="button"
+                className={`mts-pill-filter ${statusFilter === 'COMMITTED' ? 'is-active' : ''}`}
+                onClick={() => setStatusFilter('COMMITTED')}
+              >
+                <CheckCircle2 size={11} />
+                Committed ({committedCount})
+              </button>
+              {rejectedCount > 0 && (
+                <button
+                  type="button"
+                  className={`mts-pill-filter ${statusFilter === 'REJECTED' ? 'is-active' : ''}`}
+                  onClick={() => setStatusFilter('REJECTED')}
+                >
+                  <XCircle size={11} />
+                  Rejected ({rejectedCount})
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="mts-modal-body flex-grow-1 overflow-y-auto">
+          {activeTab === 'queries' && (
+            <div>
+              {queries.length > 0 && (
+                <div className="mb-3 position-relative" style={{ maxWidth: '360px' }}>
+                  <Search
+                    size={14}
+                    style={{
+                      position: 'absolute',
+                      left: '12px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: 'var(--mts-text-muted)'
+                    }}
+                  />
+                  <input
+                    type="text"
+                    className="form-control form-control-sm mts-modal-input ps-5"
+                    style={{ borderRadius: '10px', height: '34px' }}
+                    placeholder="Filter by engineer, area, item, or remark..."
+                    value={querySearch}
+                    onChange={(e) => setQuerySearch(e.target.value)}
+                  />
+                </div>
+              )}
+
+              {queries.length === 0 ? (
+                <div className="mts-panel-card p-4 p-md-5 text-center my-2">
+                  <div
+                    className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                    style={{
+                      width: '68px',
+                      height: '68px',
+                      background: 'var(--mts-surface-muted)',
+                      border: '1px solid var(--mts-border)',
+                      color: 'var(--mts-text-muted)'
+                    }}
+                  >
+                    <Inbox size={28} />
+                  </div>
+                  <h6 className="fw-bold mb-1" style={{ fontSize: '15px' }}>No Site Queries Received Yet</h6>
+                  <p className="extra-small mx-auto mb-3" style={{ maxWidth: '420px', color: 'var(--mts-text-muted)' }}>
+                    Share the dedicated Engineer Portal link &amp; PIN with your site supervisor. Field corrections, dimension notes, and site photos appear right here for one-click approval.
+                  </p>
                   <button
                     type="button"
-                    className="btn btn-xs extra-small fw-bold px-2 py-1 rounded btn-outline-primary d-flex align-items-center gap-1 me-1 shadow-sm"
-                    onClick={handleManualRefresh}
-                    disabled={isRefreshing}
-                    title="Check for newly submitted site queries"
+                    className="btn btn-primary btn-sm fw-semibold px-3 py-2 d-inline-flex align-items-center gap-2"
+                    style={{ borderRadius: '10px' }}
+                    onClick={() => setActiveTab('share')}
                   >
-                    <i className={`bi bi-arrow-clockwise ${isRefreshing ? 'spin' : ''}`}></i>
-                    {isRefreshing ? 'Checking...' : 'Refresh Queries'}
+                    <Share2 size={14} />
+                    <span>Get Engineer Portal Link</span>
                   </button>
-                )}
-                {queries.length > 0 && (
-                  <>
-                    <button
-                      type="button"
-                      className={`btn btn-xs extra-small fw-bold px-2 py-1 rounded ${statusFilter === 'ALL' ? 'btn-dark' : 'btn-outline-secondary'}`}
-                      onClick={() => setStatusFilter('ALL')}
-                    >
-                      All ({queries.length})
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn-xs extra-small fw-bold px-2 py-1 rounded ${statusFilter === 'PENDING' ? 'btn-warning text-dark' : 'btn-outline-secondary'}`}
-                      onClick={() => setStatusFilter('PENDING')}
-                    >
-                      Pending ({pendingCount})
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn-xs extra-small fw-bold px-2 py-1 rounded ${statusFilter === 'COMMITTED' ? 'btn-success text-white' : 'btn-outline-secondary'}`}
-                      onClick={() => setStatusFilter('COMMITTED')}
-                    >
-                      Committed ({queries.filter(q => q.status === 'COMMITTED').length})
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+                </div>
+              ) : filteredQueries.length === 0 ? (
+                <div className="mts-panel-card p-4 text-center small" style={{ color: 'var(--mts-text-muted)' }}>
+                  No site queries match your current filter.
+                </div>
+              ) : (
+                <div className="d-flex flex-column gap-3">
+                  {filteredQueries.map((query, qIdx) => {
+                    const isPending = query.status === 'PENDING';
+                    const isCommitted = query.status === 'COMMITTED';
+                    const accentColor = isPending ? '#f59e0b' : isCommitted ? '#10b981' : '#ef4444';
 
-          {/* Modal Body */}
-          <div className="modal-body p-4" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-            {/* ═════════════════════════════════════════════════════════
-                TAB 1: INBOX OF SITE QUERIES
-               ═════════════════════════════════════════════════════════ */}
-            {activeTab === 'queries' && (
-              <div>
-                {queries.length === 0 ? (
-                  <div className="text-center py-5">
-                    <div className="d-inline-flex align-items-center justify-content-center bg-light text-muted rounded-circle mb-3" style={{ width: '70px', height: '70px' }}>
-                      <i className="bi bi-inbox fs-2"></i>
-                    </div>
-                    <h6 className="fw-bold text-dark mb-1">No Site Queries Received Yet</h6>
-                    <p className="text-muted extra-small mb-3" style={{ maxWidth: '400px', margin: '0 auto' }}>
-                      Share the Engineer Portal link with your site engineer or supervisor. They can inspect measurements on site and send corrections here for your approval.
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-outline-primary btn-sm fw-bold px-3"
-                      onClick={() => setActiveTab('share')}
-                    >
-                      <i className="bi bi-share me-1"></i> Get Engineer Portal Link
-                    </button>
-                  </div>
-                ) : filteredQueries.length === 0 ? (
-                  <div className="text-center py-4 text-muted small">
-                    No queries found matching the selected filter.
-                  </div>
-                ) : (
-                  <div className="d-flex flex-column gap-3">
-                    {filteredQueries.map((query, qIdx) => {
-                      const isPending = query.status === 'PENDING';
-                      const isCommitted = query.status === 'COMMITTED';
-                      const isRejected = query.status === 'REJECTED';
-
-                      return (
+                    return (
+                      <div
+                        key={query.id || qIdx}
+                        className="mts-panel-card"
+                        style={{ borderLeft: `4px solid ${accentColor}` }}
+                      >
+                        {/* Query Header */}
                         <div
-                          key={query.id || qIdx}
-                          className={`card border shadow-sm rounded-3 overflow-hidden ${
-                            isPending ? 'border-warning' : isCommitted ? 'border-success' : 'border-secondary'
-                          }`}
+                          className="p-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
+                          style={{
+                            borderBottom: '1px solid var(--mts-border)',
+                            background: isPending
+                              ? 'rgba(245, 158, 11, 0.06)'
+                              : isCommitted
+                                ? 'rgba(16, 185, 129, 0.06)'
+                                : 'rgba(239, 68, 68, 0.05)'
+                          }}
                         >
-                          {/* Query Header */}
-                          <div className={`card-header py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2 ${
-                            isPending ? 'bg-warning-subtle' : isCommitted ? 'bg-success-subtle' : 'bg-light'
-                          }`}>
-                            <div className="d-flex align-items-center gap-2">
-                              <span className="badge bg-dark text-white fw-bold">#{qIdx + 1}</span>
-                              <span className="fw-bold text-dark">
-                                {query.engineerName}
-                              </span>
-                              <span className="text-muted extra-small">
-                                ({query.engineerRole || 'Site Engineer'}{query.phone ? ` • ${query.phone}` : ''})
-                              </span>
-                              <span className="text-muted extra-small">
-                                &bull; {new Date(query.submittedAt).toLocaleString()}
-                              </span>
+                          <div className="d-flex align-items-center gap-2.5 min-w-0">
+                            <div
+                              className="d-flex align-items-center justify-content-center rounded-circle fw-bold flex-shrink-0"
+                              style={{
+                                width: '36px',
+                                height: '36px',
+                                fontSize: '12px',
+                                background: isPending ? 'rgba(245, 158, 11, 0.16)' : isCommitted ? 'rgba(16, 185, 129, 0.16)' : 'rgba(239, 68, 68, 0.14)',
+                                color: accentColor
+                              }}
+                            >
+                              {getInitials(query.engineerName)}
                             </div>
-
-                            <div className="d-flex align-items-center gap-2">
-                              {isPending && (
-                                <span className="badge bg-warning text-dark fw-bold">
-                                  <i className="bi bi-clock-history me-1"></i> PENDING REVIEW
-                                </span>
-                              )}
-                              {isCommitted && (
-                                <span className="badge bg-success fw-bold">
-                                  <i className="bi bi-check-circle-fill me-1"></i> COMMITTED TO SHEET
-                                </span>
-                              )}
-                              {isRejected && (
-                                <span className="badge bg-danger fw-bold">
-                                  <i className="bi bi-x-circle-fill me-1"></i> REJECTED
-                                </span>
-                              )}
-
-                              {isPending && onCommitQuery && (
-                                <button
-                                  type="button"
-                                  className="btn btn-success btn-xs extra-small fw-bold px-3 py-1 shadow-sm d-flex align-items-center gap-1"
-                                  onClick={() => onCommitQuery(query.id)}
+                            <div className="min-w-0">
+                              <div className="d-flex align-items-center gap-2 flex-wrap">
+                                <span className="fw-bold" style={{ fontSize: '13.5px' }}>{query.engineerName}</span>
+                                <span
+                                  className="badge rounded-pill extra-small fw-semibold"
+                                  style={{
+                                    background: 'var(--mts-surface-muted)',
+                                    color: 'var(--mts-text-muted)',
+                                    border: '1px solid var(--mts-border)'
+                                  }}
                                 >
-                                  <i className="bi bi-check2-circle"></i>
-                                  <span>Accept &amp; Commit All</span>
-                                </button>
-                              )}
-                              {isPending && onRejectQuery && (
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-danger btn-xs extra-small px-2 py-1"
-                                  onClick={() => onRejectQuery(query.id)}
-                                >
-                                  Reject
-                                </button>
-                              )}
+                                  {query.engineerRole || 'Site Engineer'}
+                                </span>
+                                {query.phone && (
+                                  <span className="extra-small font-monospace" style={{ color: 'var(--mts-text-muted)' }}>
+                                    {query.phone}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="extra-small" style={{ color: 'var(--mts-text-muted)' }}>
+                                Query #{qIdx + 1} &bull; {new Date(query.submittedAt).toLocaleString()} &bull; {(query.changes || []).length} item{(query.changes || []).length === 1 ? '' : 's'}
+                              </div>
                             </div>
                           </div>
 
-                          {/* Overall Note */}
-                          {query.overallNote && (
-                            <div className="px-3 py-2 bg-white border-bottom extra-small text-secondary">
-                              <i className="bi bi-chat-left-text-fill me-1 text-primary"></i>
-                              <strong>Engineer's Site Remark:</strong> {query.overallNote}
-                            </div>
-                          )}
+                          <div className="d-flex align-items-center gap-2 flex-wrap">
+                            {isPending && (
+                              <span
+                                className="badge rounded-pill fw-bold d-inline-flex align-items-center gap-1 px-2.5 py-1.5"
+                                style={{
+                                  fontSize: '11px',
+                                  background: 'rgba(245, 158, 11, 0.16)',
+                                  color: '#b45309'
+                                }}
+                              >
+                                <Clock size={12} /> Pending Review
+                              </span>
+                            )}
+                            {isCommitted && (
+                              <span
+                                className="badge rounded-pill fw-bold d-inline-flex align-items-center gap-1 px-2.5 py-1.5"
+                                style={{
+                                  fontSize: '11px',
+                                  background: 'rgba(16, 185, 129, 0.16)',
+                                  color: '#047857'
+                                }}
+                              >
+                                <CheckCircle2 size={12} /> Committed to Sheet
+                              </span>
+                            )}
+                            {!isPending && !isCommitted && (
+                              <span
+                                className="badge rounded-pill fw-bold d-inline-flex align-items-center gap-1 px-2.5 py-1.5"
+                                style={{
+                                  fontSize: '11px',
+                                  background: 'rgba(239, 68, 68, 0.14)',
+                                  color: '#b91c1c'
+                                }}
+                              >
+                                <XCircle size={12} /> Rejected
+                              </span>
+                            )}
 
-                          {/* Changes Table */}
-                          <div className="table-responsive">
-                            <table className="table table-bordered align-middle mb-0 extra-small">
-                              <thead className="table-light text-secondary text-uppercase" style={{ fontSize: '10.5px' }}>
-                                <tr>
-                                  <th style={{ width: '22%' }}>Area / Location</th>
-                                  <th style={{ width: '20%' }}>Item Description</th>
-                                  <th style={{ width: '20%' }}>Original Value</th>
-                                  <th style={{ width: '20%' }}>Proposed Site Value</th>
-                                  <th style={{ width: '18%' }}>Reason / Site Note</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {(query.changes || []).map((change, cIdx) => (
-                                  <tr key={cIdx} className={change.status === 'COMMITTED' ? 'table-success' : ''}>
-                                    <td className="fw-bold text-dark">{change.areaLabel || 'Area'}</td>
-                                    <td>
-                                      <div className="fw-semibold">{change.itemRemark || 'Line Item'}</div>
-                                    </td>
-                                    <td>
-                                      <div className="text-muted">
-                                        Qty: <strong>{change.original?.quantity || '—'}</strong> &bull; L: <strong>{change.original?.length || '—'}</strong> &bull; H: <strong>{change.original?.height || '—'}</strong>
-                                        {change.original?.isLess && <span className="badge bg-danger ms-1">LESS</span>}
-                                      </div>
-                                    </td>
-                                    <td className="table-warning">
-                                      <div className="text-primary fw-bold">
-                                        Qty: {change.proposed?.quantity || '—'} &bull; L: {change.proposed?.length || '—'} &bull; H: {change.proposed?.height || '—'}
-                                        {change.proposed?.isLess && <span className="badge bg-danger ms-1">LESS</span>}
-                                        {change.proposed?.remark && change.proposed.remark !== change.itemRemark && (
-                                          <div className="extra-small text-dark font-monospace mt-0.5">
-                                            &ldquo;{change.proposed.remark}&rdquo;
-                                          </div>
+                            {isPending && onCommitQuery && (
+                              <button
+                                type="button"
+                                className="btn btn-success btn-sm fw-bold px-3 d-inline-flex align-items-center gap-1.5 shadow-sm"
+                                style={{ borderRadius: '9px', fontSize: '12px' }}
+                                onClick={() => onCommitQuery(query.id)}
+                              >
+                                <CheckCircle2 size={14} />
+                                <span>Accept &amp; Commit</span>
+                              </button>
+                            )}
+                            {isPending && onRejectQuery && (
+                              <button
+                                type="button"
+                                className="btn btn-outline-danger btn-sm fw-semibold px-2.5"
+                                style={{ borderRadius: '9px', fontSize: '12px' }}
+                                onClick={() => onRejectQuery(query.id)}
+                              >
+                                Reject
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Overall Remark Banner */}
+                        {query.overallNote && (
+                          <div
+                            className="px-3 py-2 extra-small d-flex align-items-start gap-2"
+                            style={{
+                              background: 'var(--mts-surface-muted)',
+                              borderBottom: '1px solid var(--mts-border)'
+                            }}
+                          >
+                            <span className="fw-bold text-primary text-nowrap">Site Note:</span>
+                            <span style={{ color: 'var(--mts-text)' }}>{query.overallNote}</span>
+                          </div>
+                        )}
+
+                        {/* Proposed Changes Table */}
+                        <div className="table-responsive">
+                          <table className="table align-middle mb-0 extra-small" style={{ color: 'var(--mts-text)' }}>
+                            <thead
+                              className="text-uppercase"
+                              style={{
+                                fontSize: '10.5px',
+                                background: 'var(--mts-surface-muted)',
+                                color: 'var(--mts-text-muted)',
+                                borderBottom: '1px solid var(--mts-border)'
+                              }}
+                            >
+                              <tr>
+                                <th className="py-2 px-3" style={{ minWidth: '170px' }}>Area &amp; Item</th>
+                                <th className="py-2 px-3" style={{ minWidth: '165px' }}>Original Sheet Value</th>
+                                <th className="py-2 px-3" style={{ minWidth: '185px' }}>Proposed Site Value</th>
+                                <th className="py-2 px-3" style={{ minWidth: '160px' }}>Reason &amp; Photo</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(query.changes || []).map((change, cIdx) => (
+                                <tr
+                                  key={cIdx}
+                                  style={{
+                                    borderBottom: '1px solid var(--mts-border)',
+                                    background: change.status === 'COMMITTED' ? 'rgba(16, 185, 129, 0.05)' : 'transparent'
+                                  }}
+                                >
+                                  <td className="px-3 py-2.5">
+                                    <div className="fw-bold">{change.areaLabel || 'Area'}</div>
+                                    <div style={{ color: 'var(--mts-text-muted)' }}>
+                                      {change.itemRemark || 'Line Item'}
+                                    </div>
+                                  </td>
+                                  <td className="px-3 py-2.5">
+                                    <div className="font-monospace" style={{ color: 'var(--mts-text-muted)' }}>
+                                      Qty: <strong>{change.original?.quantity || '—'}</strong> &bull; L:{' '}
+                                      <strong>{change.original?.length || '—'}</strong> &bull; H:{' '}
+                                      <strong>{change.original?.height || '—'}</strong>
+                                      {change.original?.isLess && (
+                                        <span className="badge bg-danger ms-1" style={{ fontSize: '9px' }}>LESS</span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="px-3 py-2.5">
+                                    <div
+                                      className="d-inline-flex flex-column px-2.5 py-1.5 rounded-2"
+                                      style={{
+                                        background: 'rgba(59, 130, 246, 0.1)',
+                                        border: '1px solid rgba(59, 130, 246, 0.22)'
+                                      }}
+                                    >
+                                      <div className="font-monospace fw-bold text-primary d-flex align-items-center gap-1 flex-wrap">
+                                        <ArrowRight size={11} />
+                                        <span>
+                                          Qty: {change.proposed?.quantity || '—'} &bull; L: {change.proposed?.length || '—'} &bull; H: {change.proposed?.height || '—'}
+                                        </span>
+                                        {change.proposed?.isLess && (
+                                          <span className="badge bg-danger ms-1" style={{ fontSize: '9px' }}>LESS</span>
                                         )}
                                       </div>
-                                    </td>
-                                    <td className="fst-italic text-secondary">
-                                      <div>{change.reason || '—'}</div>
-                                      {change.photoDataUrl && (
-                                        <a
-                                          href={change.photoDataUrl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="d-inline-block mt-1"
-                                          title="Open attached site photo"
-                                        >
-                                          <img
-                                            src={change.photoDataUrl}
-                                            alt="Engineer site evidence"
-                                            className="rounded border"
-                                            style={{ maxHeight: '52px', maxWidth: '88px', objectFit: 'cover' }}
-                                          />
-                                        </a>
+                                      {change.proposed?.remark && change.proposed.remark !== change.itemRemark && (
+                                        <div className="extra-small mt-0.5" style={{ color: 'var(--mts-text)' }}>
+                                          &ldquo;{change.proposed.remark}&rdquo;
+                                        </div>
                                       )}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
+                                    </div>
+                                  </td>
+                                  <td className="px-3 py-2.5">
+                                    <div className="fst-italic" style={{ color: 'var(--mts-text-muted)' }}>
+                                      {change.reason || '—'}
+                                    </div>
+                                    {change.photoDataUrl && (
+                                      <a
+                                        href={change.photoDataUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="d-inline-flex align-items-center gap-1.5 mt-1.5 text-decoration-none"
+                                        title="Open site photo evidence"
+                                      >
+                                        <img
+                                          src={change.photoDataUrl}
+                                          alt="Engineer site evidence"
+                                          className="rounded border"
+                                          style={{ height: '42px', width: '64px', objectFit: 'cover' }}
+                                        />
+                                        <span className="badge bg-primary-subtle text-primary d-inline-flex align-items-center gap-1 extra-small">
+                                          <Camera size={10} /> View
+                                        </span>
+                                      </a>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
-                      );
-                    })}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'share' && (
+            <div className="row g-3 g-md-4 align-items-start">
+              {/* Left Column: Link & Security PIN */}
+              <div className="col-12 col-lg-7 d-flex flex-column gap-3">
+                <div className="mts-panel-card p-3 p-md-4">
+                  <div className="d-flex align-items-center gap-2 mb-1">
+                    <QrCode size={16} className="text-primary" />
+                    <h6 className="fw-bold mb-0">Instant On-Site Review Link</h6>
                   </div>
-                )}
-              </div>
-            )}
+                  <p className="extra-small mb-3" style={{ color: 'var(--mts-text-muted)' }}>
+                    Send this link to your site engineer or supervisor. They can inspect all areas on mobile, measure updates, attach site photos, and send queries directly to your inbox.
+                  </p>
 
-            {/* ═════════════════════════════════════════════════════════
-                TAB 2: SHARE PORTAL LINK WITH ENGINEER
-               ═════════════════════════════════════════════════════════ */}
-            {activeTab === 'share' && (
-              <div className="p-3">
-                <div className="row g-4 align-items-center">
-                  <div className="col-12 col-md-7">
-                    <h6 className="fw-bold text-dark mb-2">
-                      <i className="bi bi-qr-code me-2 text-primary"></i>
-                      Instant On-Site Review Link
-                    </h6>
-                    <p className="text-muted small mb-3">
-                      Share this link with your site engineer or supervisor. They can open it on their mobile phone or tablet on site, verify room measurements, and submit queries directly to this dashboard.
-                    </p>
+                  <label className="form-label extra-small fw-bold text-uppercase mb-1" style={{ color: 'var(--mts-text-muted)' }}>
+                    Site Engineer Portal URL
+                  </label>
+                  <div className="input-group input-group-sm mb-3">
+                    <input
+                      type="text"
+                      readOnly
+                      className="form-control font-monospace mts-modal-input"
+                      value={portalUrl}
+                    />
+                    <button
+                      type="button"
+                      className={`btn ${copied ? 'btn-success' : 'btn-primary'} fw-bold px-3 d-inline-flex align-items-center gap-1.5`}
+                      onClick={handleCopyLink}
+                    >
+                      {copied ? <Check size={14} /> : <Copy size={14} />}
+                      <span>{copied ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
 
-                    <label className="form-label extra-small text-muted fw-bold text-uppercase mb-1">
-                      Site Engineer Portal URL:
-                    </label>
-                    <div className="input-group mb-3">
+                  <div className="d-flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-success btn-sm fw-bold px-3 d-inline-flex align-items-center gap-1.5"
+                      style={{ borderRadius: '9px' }}
+                      onClick={handleWhatsAppShare}
+                    >
+                      <MessageCircle size={14} />
+                      <span>Share on WhatsApp (with PIN)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${copiedAll ? 'btn-dark' : 'btn-outline-secondary'} fw-semibold px-3 d-inline-flex align-items-center gap-1.5`}
+                      style={{ borderRadius: '9px' }}
+                      onClick={handleCopyAll}
+                    >
+                      {copiedAll ? <Check size={14} className="text-success" /> : <Copy size={14} />}
+                      <span>{copiedAll ? 'Copied Invite' : 'Copy Link + PIN'}</span>
+                    </button>
+
+                    <a
+                      href={`${portalUrl}?pin=${encodeURIComponent(engineerPin)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-sm btn-outline-primary fw-semibold px-3 d-inline-flex align-items-center gap-1.5"
+                      style={{ borderRadius: '9px' }}
+                    >
+                      <ExternalLink size={13} />
+                      <span>Preview Portal</span>
+                    </a>
+                  </div>
+                </div>
+
+                {/* Security PIN Card */}
+                <div className="mts-panel-card p-3 p-md-4" style={{ borderLeft: '4px solid #f59e0b' }}>
+                  <div className="d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap">
+                    <div className="d-flex align-items-center gap-2">
+                      <KeyRound size={16} className="text-warning" />
+                      <span className="fw-bold small text-uppercase">Site Engineer Passcode</span>
+                    </div>
+                    <span
+                      className="badge rounded-pill extra-small fw-semibold"
+                      style={{
+                        background: 'rgba(245, 158, 11, 0.14)',
+                        color: '#b45309'
+                      }}
+                    >
+                      Isolated from Client Sign PIN
+                    </span>
+                  </div>
+
+                  <div className="d-flex align-items-center gap-2 flex-wrap mb-2.5">
+                    <div className="input-group input-group-sm" style={{ width: '195px' }}>
+                      <span
+                        className="input-group-text font-monospace fw-bold"
+                        style={{
+                          background: 'var(--mts-surface-muted)',
+                          color: 'var(--mts-text-muted)',
+                          borderColor: 'var(--mts-border)'
+                        }}
+                      >
+                        PIN
+                      </span>
                       <input
                         type="text"
-                        readOnly
-                        className="form-control form-control-sm bg-white font-monospace"
-                        value={portalUrl}
+                        className="form-control font-monospace fw-bold text-primary mts-modal-input"
+                        style={{ letterSpacing: '2px', fontSize: '14px', textTransform: 'uppercase' }}
+                        value={engineerPin}
+                        onChange={(e) => {
+                          setEngineerPin(e.target.value.toUpperCase());
+                          setPinSaved(false);
+                        }}
+                        placeholder="E6AD"
+                        maxLength={15}
                       />
-                      <button
-                        type="button"
-                        className={`btn btn-sm ${copied ? 'btn-success' : 'btn-outline-primary'} fw-bold px-3`}
-                        onClick={handleCopyLink}
-                      >
-                        {copied ? <><i className="bi bi-check2"></i> Copied!</> : <><i className="bi bi-clipboard"></i> Copy Link</>}
-                      </button>
                     </div>
 
-                    {/* Dedicated Site Engineer Passcode / PIN Section (Different from Client Sign PIN) */}
-                    <div className="card border-warning-subtle bg-warning-subtle bg-opacity-25 rounded-3 p-3 mb-3">
-                      <div className="d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap">
-                        <div className="d-flex align-items-center gap-1.5">
-                          <i className="bi bi-shield-lock-fill text-warning fs-6"></i>
-                          <span className="fw-bold text-dark extra-small text-uppercase">
-                            Site Engineer Passcode / PIN
-                          </span>
-                        </div>
-                        <span className="badge bg-warning text-dark border border-warning-subtle rounded-pill extra-small fw-bold px-2 py-0.5">
-                          Different from Client Sign PIN
-                        </span>
-                      </div>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${pinSaved ? 'btn-success' : 'btn-primary'} fw-bold px-3 d-inline-flex align-items-center gap-1`}
+                      style={{ borderRadius: '8px' }}
+                      onClick={handleSavePin}
+                    >
+                      {pinSaved ? <><Check size={13} /> Saved to Cloud</> : 'Save PIN'}
+                    </button>
 
-                      <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                        <div className="input-group input-group-sm" style={{ width: '190px' }}>
-                          <span className="input-group-text bg-white font-monospace text-muted">PIN</span>
-                          <input
-                            type="text"
-                            className="form-control font-monospace fw-bold text-primary"
-                            style={{ letterSpacing: '2px', fontSize: '14px', textTransform: 'uppercase' }}
-                            value={engineerPin}
-                            onChange={(e) => {
-                              setEngineerPin(e.target.value.toUpperCase());
-                              setPinSaved(false);
-                            }}
-                            placeholder="e.g. E6AD"
-                            maxLength={15}
-                          />
-                        </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary"
+                      style={{ borderRadius: '8px' }}
+                      onClick={handleGenerateRandomPin}
+                      title="Generate random engineer passcode"
+                    >
+                      <Shuffle size={14} />
+                    </button>
 
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${pinSaved ? 'btn-success' : 'btn-primary'} fw-bold px-2.5 shadow-2xs`}
-                          onClick={handleSavePin}
-                          title="Save this custom passcode for Site Engineer"
-                        >
-                          {pinSaved ? <><i className="bi bi-check2"></i> Saved</> : 'Save PIN'}
-                        </button>
-
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-secondary"
-                          onClick={handleGenerateRandomPin}
-                          title="Generate a random engineer passcode"
-                        >
-                          <i className="bi bi-shuffle"></i>
-                        </button>
-
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-secondary"
-                          onClick={handleCopyPinOnly}
-                          title="Copy engineer passcode only"
-                        >
-                          {copiedPin ? <i className="bi bi-check2 text-success"></i> : <i className="bi bi-key"></i>}
-                        </button>
-                      </div>
-
-                      <div className="extra-small text-muted d-flex align-items-center gap-1">
-                        <i className="bi bi-info-circle text-primary"></i>
-                        <span>
-                          The site engineer uses this dedicated password <strong>{engineerPin}</strong> to access the review portal. Client sign-off uses the separate client PIN <code>{projectData?.signPortalPin || String(projectId).slice(-4).toUpperCase()}</code>.
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="d-flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-success btn-sm fw-bold px-3 d-flex align-items-center gap-1 shadow-sm"
-                        onClick={handleWhatsAppShare}
-                      >
-                        <i className="bi bi-whatsapp"></i> Share on WhatsApp (with PIN)
-                      </button>
-
-                      <button
-                        type="button"
-                        className={`btn btn-sm ${copiedAll ? 'btn-dark' : 'btn-outline-dark'} fw-bold px-3 d-flex align-items-center gap-1`}
-                        onClick={handleCopyAll}
-                        title="Copy portal URL and engineer passcode together"
-                      >
-                        {copiedAll ? <><i className="bi bi-check2 text-success"></i> Copied Info!</> : <><i className="bi bi-clipboard-check"></i> Copy Link + PIN</>}
-                      </button>
-
-                      <a
-                        href={`${portalUrl}?pin=${encodeURIComponent(engineerPin)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-outline-secondary btn-sm fw-semibold d-flex align-items-center gap-1"
-                      >
-                        <i className="bi bi-box-arrow-up-right"></i> Open Portal Preview
-                      </a>
-                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary"
+                      style={{ borderRadius: '8px' }}
+                      onClick={handleCopyPinOnly}
+                      title="Copy passcode only"
+                    >
+                      {copiedPin ? <Check size={14} className="text-success" /> : <Copy size={14} />}
+                    </button>
                   </div>
 
-                  <div className="col-12 col-md-5 text-center">
-                    <div className="p-3 bg-light rounded-4 border d-inline-block shadow-sm">
-                      {qrDataUrl ? (
-                        <img
-                          src={qrDataUrl}
-                          alt="QR Code"
-                          className="img-fluid rounded border mb-2"
-                          style={{ maxWidth: '160px', width: '100%' }}
-                        />
-                      ) : (
-                        <div style={{ width: '160px', height: '160px' }} className="d-flex align-items-center justify-content-center text-muted">
-                          Generating QR...
-                        </div>
-                      )}
-                      <div className="extra-small fw-bold text-uppercase text-secondary">
-                        Scan with Mobile Camera on Site
-                      </div>
-                    </div>
+                  <div className="extra-small d-flex align-items-center gap-1.5" style={{ color: 'var(--mts-text-muted)' }}>
+                    <ShieldCheck size={13} className="text-primary flex-shrink-0" />
+                    <span>
+                      Engineer access uses <strong>{engineerPin}</strong>. Client sign-off remains separately protected by <code>{clientPinDisplay}</code>.
+                    </span>
                   </div>
                 </div>
               </div>
-            )}
-          </div>
 
-          {/* Footer */}
-          <div className="modal-footer bg-light py-3 px-4 border-top">
-            <button type="button" className="btn btn-sm btn-secondary fw-bold px-3" onClick={onClose}>
-              Close
-            </button>
-          </div>
+              {/* Right Column: QR Pass Card */}
+              <div className="col-12 col-lg-5 text-center">
+                <div className="mts-qr-frame w-100">
+                  <div className="extra-small fw-bold text-uppercase mb-2" style={{ color: 'var(--mts-text-muted)', letterSpacing: '0.06em' }}>
+                    Field Access QR Pass
+                  </div>
+                  <div className="p-2.5 bg-white rounded-3 border mb-3">
+                    {qrDataUrl ? (
+                      <img
+                        src={qrDataUrl}
+                        alt="Site Engineer QR Code"
+                        style={{ width: '165px', height: '165px', display: 'block' }}
+                      />
+                    ) : (
+                      <div style={{ width: '165px', height: '165px' }} className="d-flex align-items-center justify-content-center text-muted small">
+                        Generating QR...
+                      </div>
+                    )}
+                  </div>
+                  <div className="fw-bold small mb-1">Scan with Mobile Camera on Site</div>
+                  <div
+                    className="badge rounded-pill font-monospace fw-bold px-3 py-1.5 mt-1"
+                    style={{
+                      background: 'var(--mts-surface-muted)',
+                      color: 'var(--mts-text)',
+                      border: '1px solid var(--mts-border)',
+                      fontSize: '11.5px'
+                    }}
+                  >
+                    PASSCODE: {engineerPin}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="mts-modal-footer d-flex justify-content-between align-items-center gap-2">
+          <span className="extra-small d-none d-sm-inline" style={{ color: 'var(--mts-text-muted)' }}>
+            Synced with Cloud Project Portal &bull; Esc to close
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm fw-semibold px-4 ms-auto"
+            style={{
+              background: 'var(--mts-surface-muted)',
+              color: 'var(--mts-text)',
+              border: '1px solid var(--mts-border)',
+              borderRadius: '9px'
+            }}
+            onClick={onClose}
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>
