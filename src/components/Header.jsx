@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import ThemeToggle from './ThemeToggle';
+import { getPublicAssetUrl } from '../utils/assetPath';
 
 function Header({
   headerData = {},
@@ -68,7 +69,7 @@ function Header({
           {/* Logo / Brand */}
           <Link to="/projects" className="ms-brand" title="Back to Projects">
             <img
-              src="/mtsdecor.png"
+              src={getPublicAssetUrl('mtsdecor.png')}
               alt="MTS"
               className="ms-brand-logo"
               onError={(e) => { e.target.style.display = 'none'; }}
@@ -293,7 +294,6 @@ function Header({
             </label>
 
             <div className="ms-vsep" />
-            <ThemeToggle compact />
 
             <div className="ms-icon-strip">
               <Link to="/profile" className="ms-icon-btn" title="Profile & Company Settings" aria-label="Profile">
@@ -380,7 +380,7 @@ function Header({
             </div>
           )}
 
-          {/* RA Bill Toggle & Theme on Tablet (768px - 1199px) */}
+          {/* RA Bill Toggle on Tablet (768px - 1199px) */}
           <div className="d-none d-md-flex align-items-center gap-1">
             <label className="ms-toggle" title="Toggle RA Bill / Rate mode" style={{ padding: '2px 6px' }}>
               <input
@@ -395,7 +395,6 @@ function Header({
                 <span> RA BILL</span>
               </span>
             </label>
-            <ThemeToggle compact />
           </div>
         </div>
       </div>

@@ -1,0 +1,25 @@
+{
+  "name": "MTS Decor — MS PRO",
+  "short_name": "MS PRO",
+  "description": "Civil & Interior Contractor Measurement Sheet, Field Keypad & RA Billing App",
+  "start_url": "/projects",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0f172a",
+  "background_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mtsdecor.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

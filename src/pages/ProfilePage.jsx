@@ -5,6 +5,7 @@ import { getUserProfile, updateUserProfile, changeUserPassword } from '../utils/
 import AppLoader from '../components/AppLoader';
 import ThemeToggle from '../components/ThemeToggle';
 import MtsCompanyProfilePanel from '../components/MtsCompanyProfilePanel';
+import { getPublicAssetUrl } from '../utils/assetPath';
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -178,10 +179,10 @@ export default function ProfilePage() {
         <div className="d-flex align-items-center gap-3">
           <Link to={homeLink} className="d-flex align-items-center gap-2 text-decoration-none">
             <img
-              src="/mtsdecor.png"
+              src={getPublicAssetUrl('mtsdecor.png')}
               alt="MTS Decor"
               style={{ height: '28px', maxWidth: '120px', objectFit: 'contain' }}
-              onError={(e) => { e.target.onerror = null; e.target.src = '/logo.png'; }}
+              onError={(e) => { e.target.onerror = null; e.target.src = getPublicAssetUrl('logo.png'); }}
             />
             <span className="navbar-brand fw-bolder fs-5 text-uppercase mb-0">MS PRO</span>
           </Link>

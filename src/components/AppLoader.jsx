@@ -1,10 +1,11 @@
 import React from 'react';
 import './AppLoader.css';
+import { getPublicAssetUrl } from '../utils/assetPath';
 
-export default function AppLoader({ text = 'LOADING...', subtext = '' }) {
-  const loaderSrc = (typeof window !== 'undefined' && window.location.protocol === 'file:')
-    ? './loader.webm'
-    : '/loader.webm';
+export default function AppLoader({ text, subtext, message, subMessage }) {
+  const titleText = text || message || 'LOADING...';
+  const subtitleText = subtext || subMessage || '';
+  const loaderSrc = getPublicAssetUrl('loader.webm');
 
   return (
     <div className="mts-loader-fullscreen" role="status" aria-live="polite">
@@ -19,14 +20,14 @@ export default function AppLoader({ text = 'LOADING...', subtext = '' }) {
         aria-hidden="true"
       />
 
-      {text && (
+      {titleText && (
         <div className="mts-loader-title">
-          {text}
+          {titleText}
         </div>
       )}
-      {subtext && (
+      {subtitleText && (
         <div className="mts-loader-sub">
-          {subtext}
+          {subtitleText}
         </div>
       )}
     </div>

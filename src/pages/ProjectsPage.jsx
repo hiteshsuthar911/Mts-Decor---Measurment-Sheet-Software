@@ -71,6 +71,7 @@ import WhatsAppShareModal from '../components/WhatsAppShareModal';
 import { shareViaWhatsApp } from '../utils/whatsappShare';
 import ThemeToggle from '../components/ThemeToggle';
 import AppLoader from '../components/AppLoader';
+import { getPublicAssetUrl } from '../utils/assetPath';
 
 export default function ProjectsPage() {
   const navigate = useNavigate();
@@ -675,6 +676,19 @@ export default function ProjectsPage() {
     : 0;
 
   const totalPortfolioValue = safeProjects.reduce((sum, p) => sum + (p.totalAmount || 0), 0);
+  const totalAreasCount = safeProjects.reduce((sum, p) => sum + (p.areasCount || (Array.isArray(p.data?.areas) ? p.data.areas.length : 0)), 0);
+  const billedProjectsCount = safeProjects.filter(p => (p.totalAmount || 0) > 0).length;
+  const avgBilledValue = billedProjectsCount > 0 ? totalPortfolioValue / billedProjectsCount : 0;
+  const maxFolderAmount = Math.max(1, ...safeFolders.map(f => f.totalAmount || 0));
+  const folderSheetsTotal = safeFolders.reduce((sum, f) => sum + (f.projectsCount || 0), 0);
+  const totalArchivesCount = safeExcelFiles.length + safePdfFiles.length;
+
+  const formatCompactRupees = (val) => {
+    const num = Number(val) || 0;
+    if (num >= 10000000) return `₹${(num / 10000000).toFixed(2)} Cr`;
+    if (num >= 100000) return `₹${(num / 100000).toFixed(2)} L`;
+    return `₹${num.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+  };
 
   const sortedProjects = [...projectsToDisplay].sort((a, b) => {
     if (sortBy === 'name') {
@@ -709,23 +723,17 @@ export default function ProjectsPage() {
     const isSelected = selectedProjectIds.includes(id);
 
     return (
-      <div 
-        className="workspace-project-card p-4 d-flex flex-column justify-content-between position-relative"
-        style={{
-          border: isSelected ? '2px solid #2563eb' : undefined,
-          backgroundColor: isSelected ? '#f8faff' : undefined,
-          boxShadow: isSelected ? '0 4px 12px rgba(37, 99, 235, 0.12)' : undefined,
-          transition: 'border 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease'
-        }}
+      <div
+        className={`workspace-project-card workspace-bento-card p-3.5 p-sm-4 d-flex flex-column justify-content-between position-relative ${isSelected ? 'is-selected' : ''}`}
       >
         <div>
           {/* Top Header Row: Multi-select Checkbox + Ownership Pill + Actions */}
-          <div className="d-flex align-items-center justify-content-between mb-3">
-            <div className="d-flex align-items-center gap-2 flex-wrap">
+          <div className="d-flex align-items-center justify-content-between mb-3 gap-2">
+            <div className="d-flex align-items-center gap-1.5 flex-wrap min-w-0">
               <input
                 type="checkbox"
                 className="form-check-input mt-0"
-                style={{ width: '17px', height: '17px', cursor: 'pointer', borderRadius: '4px' }}
+                style={{ width: '16px', height: '16px', cursor: 'pointer', borderRadius: '4px' }}
                 checked={isSelected}
                 onChange={(e) => {
                   e.stopPropagation();
@@ -736,14 +744,13 @@ export default function ProjectsPage() {
               />
 
               <span className={`workspace-badge-pill ${isOwn ? 'workspace-badge-pill--own' : 'workspace-badge-pill--team'}`}>
-                {isOwn ? <User size={12} className="text-primary" /> : <Building2 size={12} className="text-warning-emphasis" />}
+                {isOwn ? <User size={11} className="text-primary" /> : <Building2 size={11} className="text-warning-emphasis" />}
                 <span>{isOwn ? 'My Project' : (proj.ownerName || 'Team')}</span>
               </span>
 
               {proj.folderName && !currentFolder && (
                 <span
-                  className="badge bg-light text-primary border rounded-pill px-2 py-0.5 d-inline-flex align-items-center gap-1"
-                  style={{ cursor: 'pointer', fontSize: '10.5px' }}
+                  className="workspace-folder-jump-pill"
                   onClick={(e) => {
                     e.stopPropagation();
                     const targetFolder = folders.find(f => (f._id || f.id) === proj.folderId || f.name === proj.folderName);
@@ -751,14 +758,13 @@ export default function ProjectsPage() {
                   }}
                   title={`Folder: ${proj.folderName} (Click to open)`}
                 >
-                  <Folder size={11} className="text-primary" />
-                  <span>{proj.folderName}</span>
+                  <Folder size={10.5} className="text-primary" />
+                  <span className="text-truncate" style={{ maxWidth: '105px' }}>{proj.folderName}</span>
                 </span>
               )}
             </div>
 
-            <div className="d-flex align-items-center gap-1">
-              {/* If inside a folder: direct remove from folder button */}
+            <div className="d-flex align-items-center gap-0.5 flex-shrink-0">
               {currentFolder && (
                 <button
                   type="button"
@@ -769,11 +775,10 @@ export default function ProjectsPage() {
                     handleRemoveSingleProjectFromFolder(id);
                   }}
                 >
-                  <FolderMinus size={14} />
+                  <FolderMinus size={13.5} />
                 </button>
               )}
 
-              {/* WhatsApp Share Button */}
               <button
                 type="button"
                 className="workspace-card-icon-btn text-success"
@@ -792,13 +797,12 @@ export default function ProjectsPage() {
                   setShowWhatsAppModal(true);
                 }}
               >
-                <Share2 size={13.5} />
+                <Share2 size={13} />
               </button>
 
-              {/* Move to Folder Button */}
               <button
                 type="button"
-                className="workspace-card-icon-btn text-secondary"
+                className="workspace-card-icon-btn"
                 title="Move to Folder / Site"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -811,7 +815,7 @@ export default function ProjectsPage() {
                   setShowMoveModal(true);
                 }}
               >
-                <FolderPlus size={14} />
+                <FolderPlus size={13.5} />
               </button>
 
               <button
@@ -820,7 +824,7 @@ export default function ProjectsPage() {
                 title="Duplicate Project (Make a Copy)"
                 onClick={(e) => { e.stopPropagation(); handleDuplicateProject(id); }}
               >
-                <Copy size={13.5} />
+                <Copy size={13} />
               </button>
 
               {isOwn && (
@@ -830,7 +834,7 @@ export default function ProjectsPage() {
                   title="Move to Trash"
                   onClick={(e) => { e.stopPropagation(); handleDeleteProject(id, proj.ownerUsername); }}
                 >
-                  <Trash2 size={13.5} />
+                  <Trash2 size={13} />
                 </button>
               )}
             </div>
@@ -838,54 +842,37 @@ export default function ProjectsPage() {
 
           {/* Project Title with Integrated Document Avatar */}
           <div className="d-flex align-items-start gap-3 mb-3">
-            <div
-              className="d-flex align-items-center justify-content-center flex-shrink-0"
-              style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '10px',
-                background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
-                border: '1px solid #bfdbfe',
-                color: '#2563eb',
-                fontSize: '18px',
-                boxShadow: '0 1px 2px rgba(37, 99, 235, 0.08)',
-              }}
-            >
+            <div className="workspace-doc-avatar flex-shrink-0">
               <FileSpreadsheet size={20} />
             </div>
             <div className="flex-grow-1 min-w-0" style={{ minWidth: 0 }}>
               <h6
-                className="fw-bold text-dark mb-1 text-truncate"
+                className="fw-bold mb-0.5 text-truncate workspace-card-title"
                 title={proj.name}
-                style={{ fontSize: '15.5px', letterSpacing: '-0.2px', cursor: 'pointer', lineHeight: '1.3' }}
                 onClick={() => navigate(`/sheet/${id}`)}
               >
                 {proj.name || 'Untitled Project'}
               </h6>
-              <div className="text-muted text-truncate" style={{ fontSize: '12px' }}>
-                Measurement Sheet &bull; BOQ
+              <div className="text-muted d-flex align-items-center gap-1.5 flex-wrap" style={{ fontSize: '11.5px' }}>
+                <span className="d-inline-flex align-items-center gap-1">
+                  <Clock size={11} />
+                  Updated {formatTimeAgo(updatedTime)}
+                </span>
               </div>
             </div>
           </div>
 
           {/* Client & Site Details Box */}
-          <div
-            className="p-2.5 rounded-3 mb-3"
-            style={{
-              backgroundColor: '#f8fafc',
-              border: '1px solid #f1f5f9',
-              fontSize: '12px',
-            }}
-          >
+          <div className="workspace-meta-box mb-3">
             <div className="d-flex align-items-center gap-1.5 text-truncate" title={clientName ? `Client: ${clientName}` : 'No client specified'}>
-              <Building2 size={13} className="text-secondary flex-shrink-0" />
-              <span className="text-secondary fw-semibold text-truncate">
+              <Building2 size={13} className="text-primary flex-shrink-0" />
+              <span className="fw-semibold text-truncate">
                 {clientName || 'General / Unassigned'}
               </span>
             </div>
             {location && (
               <div className="d-flex align-items-center gap-1.5 text-truncate mt-1 text-muted" title={`Location: ${location}`}>
-                <MapPin size={12} className="text-muted flex-shrink-0" />
+                <MapPin size={12} className="flex-shrink-0" />
                 <span className="text-truncate" style={{ fontSize: '11.5px' }}>{location}</span>
               </div>
             )}
@@ -893,50 +880,34 @@ export default function ProjectsPage() {
         </div>
 
         <div>
-          {/* Metadata Row */}
-          <div className="d-flex align-items-center justify-content-between pt-2.5 pb-2 border-top" style={{ borderColor: '#f1f5f9' }}>
-            <div className="d-flex align-items-center gap-1.5 flex-wrap">
-              <span
-                className="badge border fw-semibold d-inline-flex align-items-center gap-1.5"
-                style={{
-                  backgroundColor: '#ffffff',
-                  color: '#334155',
-                  borderColor: '#e2e8f0',
-                  borderRadius: '6px',
-                  fontSize: '11px',
-                  padding: '4px 8px',
-                }}
-              >
-                <Layers size={11} className="text-primary" />
+          {/* 2-Cell Bento Metrics Strip */}
+          <div className="workspace-bento-stats mb-3">
+            <div className="workspace-bento-stat">
+              <span className="workspace-bento-stat-label">Scope</span>
+              <span className="workspace-bento-stat-val d-flex align-items-center gap-1">
+                <Layers size={12} className="text-primary" />
                 {areasCount} {areasCount === 1 ? 'Area' : 'Areas'}
               </span>
-
-              {proj.totalAmount > 0 && (
-                <span className="workspace-amount-pill">
+            </div>
+            <div className="workspace-bento-stat">
+              <span className="workspace-bento-stat-label">Billed Value</span>
+              {proj.totalAmount > 0 ? (
+                <span className="workspace-bento-stat-val text-success">
                   ₹{Number(proj.totalAmount).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                </span>
+              ) : (
+                <span className="workspace-bento-stat-val text-muted fw-medium" style={{ fontSize: '12px' }}>
+                  Measurement
                 </span>
               )}
             </div>
-
-            <span className="text-muted extra-small d-flex align-items-center gap-1" style={{ fontSize: '11.5px' }}>
-              <Clock size={11} className="text-muted" />
-              <span>Updated {formatTimeAgo(updatedTime)}</span>
-            </span>
           </div>
 
           {/* Action Buttons */}
-          <div className="d-flex gap-2 mt-2">
+          <div className="d-flex gap-2">
             <button
               type="button"
-              className="btn btn-primary flex-grow-1 fw-semibold d-flex align-items-center justify-content-center gap-2 shadow-2xs"
-              style={{
-                borderRadius: '9px',
-                fontSize: '13.5px',
-                padding: '8px 14px',
-                background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                border: 'none',
-                boxShadow: '0 2px 4px rgba(37, 99, 235, 0.15)',
-              }}
+              className="btn btn-primary flex-grow-1 fw-semibold d-flex align-items-center justify-content-center gap-2 workspace-open-cta"
               onClick={() => navigate(`/sheet/${id}`)}
             >
               <span>Open Sheet</span>
@@ -944,15 +915,7 @@ export default function ProjectsPage() {
             </button>
             <button
               type="button"
-              className="btn fw-bold d-flex align-items-center justify-content-center gap-1 shadow-2xs text-dark px-2.5"
-              style={{
-                borderRadius: '9px',
-                fontSize: '12.5px',
-                padding: '8px 12px',
-                background: 'linear-gradient(135deg, #f5d77f 0%, #d4af37 100%)',
-                border: 'none',
-                boxShadow: '0 2px 6px rgba(212, 175, 55, 0.25)',
-              }}
+              className="btn fw-bold d-flex align-items-center justify-content-center gap-1 text-dark px-2.5 workspace-field-cta"
               onClick={() => navigate(`/sheet/${id}?field=1`)}
               title="Open directly in Mobile Field Mode"
             >
@@ -1378,32 +1341,36 @@ export default function ProjectsPage() {
     const fId = folder._id || folder.id;
     const isOwn = folder.ownerUsername === session?.username;
     const accentColor = folder.color || '#2563eb';
+    const valueSharePct = (folder.totalAmount || 0) > 0
+      ? Math.max(8, Math.round(((folder.totalAmount || 0) / maxFolderAmount) * 100))
+      : 0;
+
     return (
       <div
-        className="workspace-folder-card p-3 p-sm-4 d-flex flex-column justify-content-between"
-        style={{ borderTop: `3px solid ${accentColor}` }}
+        className="workspace-folder-card p-3.5 p-sm-4 d-flex flex-column justify-content-between"
+        style={{ '--folder-accent': accentColor }}
         onClick={() => setCurrentFolder(folder)}
       >
         <div>
           <div className="d-flex align-items-start justify-content-between gap-2 mb-3">
             <div className="d-flex align-items-center gap-3 min-w-0">
               <div
-                className="d-flex align-items-center justify-content-center flex-shrink-0 rounded-3"
+                className="d-flex align-items-center justify-content-center flex-shrink-0 rounded-3 workspace-folder-avatar"
                 style={{
-                  width: '40px',
-                  height: '40px',
-                  backgroundColor: `${accentColor}14`,
+                  backgroundColor: `${accentColor}16`,
                   color: accentColor,
+                  border: `1px solid ${accentColor}30`,
                 }}
               >
                 <Folder size={20} />
               </div>
               <div className="min-w-0">
-                <h6 className="fw-bold text-dark mb-0 text-truncate" style={{ fontSize: '15.5px', letterSpacing: '-0.2px' }}>
+                <h6 className="fw-bold mb-0.5 text-truncate workspace-card-title">
                   {folder.name}
                 </h6>
-                <div className="text-muted text-truncate" style={{ fontSize: '12px' }}>
-                  {folder.clientName ? `Client: ${folder.clientName}` : 'Site Folder'}
+                <div className="text-muted text-truncate d-flex align-items-center gap-1" style={{ fontSize: '12px' }}>
+                  <Building2 size={11.5} />
+                  <span>{folder.clientName ? folder.clientName : 'Site Folder'}</span>
                 </div>
               </div>
             </div>
@@ -1435,41 +1402,45 @@ export default function ProjectsPage() {
           </div>
 
           {(folder.location || folder.description) && (
-            <div className="text-muted text-truncate mb-3 d-flex align-items-center gap-1.5" style={{ fontSize: '12px' }}>
-              <MapPin size={12} className="text-secondary flex-shrink-0" />
-              <span className="text-truncate">{folder.location || folder.description}</span>
+            <div className="workspace-meta-box py-1.5 px-2.5 mb-3 d-flex align-items-center gap-1.5 text-truncate">
+              <MapPin size={12} className="text-muted flex-shrink-0" />
+              <span className="text-truncate" style={{ fontSize: '11.5px' }}>{folder.location || folder.description}</span>
             </div>
           )}
         </div>
 
-        <div className="d-flex align-items-center justify-content-between gap-2 pt-3 border-top" style={{ borderColor: '#f1f5f9' }}>
-          <div className="d-flex align-items-center gap-1.5 flex-wrap">
-            <span className="badge border fw-semibold d-inline-flex align-items-center gap-1" style={{ backgroundColor: '#f8fafc', color: '#334155', borderColor: '#e2e8f0', borderRadius: '6px', fontSize: '11px', padding: '4px 8px' }}>
-              <Layers size={11} style={{ color: accentColor }} />
-              {folder.projectsCount || 0} {(folder.projectsCount === 1) ? 'Sheet' : 'Sheets'}
-            </span>
+        <div>
+          {/* Folder Portfolio Share Bar */}
+          {valueSharePct > 0 && (
+            <div className="mb-2.5">
+              <div className="workspace-progress-track">
+                <div
+                  className="workspace-progress-fill"
+                  style={{ width: `${valueSharePct}%`, backgroundColor: accentColor }}
+                />
+              </div>
+            </div>
+          )}
 
-            {folder.totalAmount > 0 && (
-              <span className="workspace-amount-pill">
-                ₹{Number(folder.totalAmount).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+          <div className="d-flex align-items-center justify-content-between gap-2 pt-2.5 border-top" style={{ borderColor: 'var(--mts-border-subtle, rgba(148,163,184,0.2))' }}>
+            <div className="d-flex align-items-center gap-1.5 flex-wrap">
+              <span className="workspace-card-chip badge border fw-semibold d-inline-flex align-items-center gap-1">
+                <Layers size={11} style={{ color: accentColor }} />
+                {folder.projectsCount || 0} {(folder.projectsCount === 1) ? 'Sheet' : 'Sheets'}
               </span>
-            )}
-          </div>
 
-          <span
-            className="folder-open-pill badge border fw-semibold d-inline-flex align-items-center gap-1 px-2.5 py-1.5"
-            style={{
-              backgroundColor: '#ffffff',
-              color: '#0f172a',
-              borderColor: '#e2e8f0',
-              borderRadius: '8px',
-              fontSize: '11.5px',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <span>Open</span>
-            <ArrowRight size={12} />
-          </span>
+              {folder.totalAmount > 0 && (
+                <span className="workspace-amount-pill">
+                  ₹{Number(folder.totalAmount).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                </span>
+              )}
+            </div>
+
+            <span className="folder-open-pill d-inline-flex align-items-center gap-1">
+              <span>Open</span>
+              <ArrowRight size={12} />
+            </span>
+          </div>
         </div>
       </div>
     );
@@ -1807,10 +1778,10 @@ export default function ProjectsPage() {
           <div className="d-flex align-items-center" style={{ gap: '10px' }}>
             <div className="d-flex align-items-center" style={{ gap: '8px' }}>
               <img
-                src="/mtsdecor.png"
+                src={getPublicAssetUrl('mtsdecor.png')}
                 alt="MTS Decor"
                 style={{ height: '28px', maxWidth: '110px', objectFit: 'contain' }}
-                onError={(e) => { e.target.onerror = null; e.target.src = '/logo.png'; }}
+                onError={(e) => { e.target.onerror = null; e.target.src = getPublicAssetUrl('logo.png'); }}
               />
               <span
                 className="fw-bold text-dark mb-0"
@@ -1926,13 +1897,17 @@ export default function ProjectsPage() {
         <div style={{ maxWidth: '1440px', margin: '0 auto' }}>
           <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div>
-              <div className="d-flex align-items-center gap-2 mb-1">
-                <h5 className="fw-bold text-dark mb-0" style={{ letterSpacing: '-0.2px' }}>
+              <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                <h5 className="fw-bold text-dark mb-0" style={{ letterSpacing: '-0.3px' }}>
                   Project Workspace
                 </h5>
-                <span className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-0.5 d-inline-flex align-items-center gap-1" style={{ fontSize: '11px' }}>
+                <span className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-0.5 d-inline-flex align-items-center gap-1" style={{ fontSize: '11px' }}>
                   <ShieldCheck size={11} className="text-primary" />
                   Cloud Sync Active
+                </span>
+                <span className="badge bg-secondary-subtle text-body border rounded-pill px-2.5 py-0.5 d-none d-sm-inline-flex align-items-center gap-1" style={{ fontSize: '11px' }}>
+                  <Layers size={11} className="text-primary" />
+                  {totalAreasCount} Areas Tracked
                 </span>
               </div>
               <div className="text-muted small">
@@ -1946,78 +1921,139 @@ export default function ProjectsPage() {
       {/* ── 3. MAIN WORKSPACE CONTENT ── */}
       <main className="container-fluid py-4 px-3 px-sm-4 flex-grow-1" style={{ maxWidth: '1440px', margin: '0 auto', minHeight: 'calc(100vh - 240px)' }}>
 
-        {/* KPI METRIC TILES */}
+        {/* BENTO KPI DASHBOARD CARDS */}
         <div className="row g-3 mb-4">
           <div className="col-6 col-md-3">
             <div
-              className="workspace-metric-card workspace-metric-card--blue d-flex align-items-center justify-content-between"
+              className={`workspace-metric-card workspace-metric-card--blue d-flex flex-column justify-content-between ${activeTab === 'all' || activeTab === 'my' || activeTab === 'team' ? 'is-active-kpi' : ''}`}
               style={{ cursor: 'pointer' }}
               onClick={() => setActiveTab('all')}
             >
-              <div>
-                <div className="text-muted extra-small fw-semibold text-uppercase" style={{ letterSpacing: '0.4px' }}>Total Projects</div>
-                <div className="fs-3 fw-bold text-dark mt-0.5" style={{ lineHeight: 1.15 }}>{safeProjects.length}</div>
-                <div className="text-muted" style={{ fontSize: '11px' }}>Active sheets</div>
-              </div>
-              <div className="workspace-metric-icon workspace-metric-icon--blue">
-                <FileSpreadsheet size={19} />
-              </div>
-            </div>
-          </div>
-
-          <div className="col-6 col-md-3">
-            <div
-              className="workspace-metric-card workspace-metric-card--emerald d-flex align-items-center justify-content-between"
-              style={{ cursor: 'pointer' }}
-              onClick={() => setActiveTab('all')}
-            >
-              <div>
-                <div className="text-muted extra-small fw-semibold text-uppercase" style={{ letterSpacing: '0.4px' }}>Billed Value</div>
-                <div className="fs-3 fw-bold text-success mt-0.5" style={{ letterSpacing: '-0.5px', lineHeight: 1.15 }}>
-                  ₹{totalPortfolioValue >= 10000000
-                    ? `${(totalPortfolioValue / 10000000).toFixed(2)} Cr`
-                    : totalPortfolioValue >= 100000
-                    ? `${(totalPortfolioValue / 100000).toFixed(2)} L`
-                    : Number(totalPortfolioValue).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+              <div className="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                  <div className="workspace-kpi-label">Total Projects</div>
+                  <div className="workspace-kpi-value text-dark mt-1">{safeProjects.length}</div>
                 </div>
-                <div className="text-muted" style={{ fontSize: '11px' }}>Portfolio total</div>
+                <div className="workspace-metric-icon workspace-metric-icon--blue">
+                  <FileSpreadsheet size={18} />
+                </div>
               </div>
-              <div className="workspace-metric-icon workspace-metric-icon--emerald">
-                <IndianRupee size={19} />
+              <div className="mt-3">
+                <div className="workspace-progress-track mb-1.5">
+                  <div
+                    className="workspace-progress-fill"
+                    style={{
+                      width: `${safeProjects.length > 0 ? Math.round((myProjectsAll.length / safeProjects.length) * 100) : 0}%`,
+                      background: 'linear-gradient(90deg, #2563eb, #60a5fa)',
+                    }}
+                  />
+                </div>
+                <div className="d-flex justify-content-between text-muted" style={{ fontSize: '11px' }}>
+                  <span>{myProjectsAll.length} My Sheets</span>
+                  <span>{teamProjectsAll.length} Shared</span>
+                </div>
               </div>
             </div>
           </div>
 
           <div className="col-6 col-md-3">
             <div
-              className="workspace-metric-card workspace-metric-card--indigo d-flex align-items-center justify-content-between"
+              className="workspace-metric-card workspace-metric-card--emerald d-flex flex-column justify-content-between"
               style={{ cursor: 'pointer' }}
-              onClick={() => setActiveTab('all')}
+              onClick={() => { setActiveTab('all'); setSortBy('amount'); }}
+              title="Click to sort projects by Billed Value"
             >
-              <div>
-                <div className="text-muted extra-small fw-semibold text-uppercase" style={{ letterSpacing: '0.4px' }}>Sites &amp; Folders</div>
-                <div className="fs-3 fw-bold text-primary mt-0.5" style={{ lineHeight: 1.15 }}>{safeFolders.length}</div>
-                <div className="text-muted" style={{ fontSize: '11px' }}>Grouped locations</div>
+              <div className="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                  <div className="workspace-kpi-label">Billed Value</div>
+                  <div className="workspace-kpi-value text-success mt-1">
+                    {formatCompactRupees(totalPortfolioValue)}
+                  </div>
+                </div>
+                <div className="workspace-metric-icon workspace-metric-icon--emerald">
+                  <IndianRupee size={18} />
+                </div>
               </div>
-              <div className="workspace-metric-icon workspace-metric-icon--indigo">
-                <FolderOpen size={19} />
+              <div className="mt-3">
+                <div className="workspace-progress-track mb-1.5">
+                  <div
+                    className="workspace-progress-fill"
+                    style={{
+                      width: `${safeProjects.length > 0 ? Math.max(12, Math.round((billedProjectsCount / safeProjects.length) * 100)) : 0}%`,
+                      background: 'linear-gradient(90deg, #059669, #34d399)',
+                    }}
+                  />
+                </div>
+                <div className="d-flex justify-content-between text-muted" style={{ fontSize: '11px' }}>
+                  <span>{billedProjectsCount} Billed Sheets</span>
+                  <span>Avg {formatCompactRupees(avgBilledValue)}</span>
+                </div>
               </div>
             </div>
           </div>
 
           <div className="col-6 col-md-3">
             <div
-              className="workspace-metric-card workspace-metric-card--amber d-flex align-items-center justify-content-between"
+              className="workspace-metric-card workspace-metric-card--indigo d-flex flex-column justify-content-between"
+              style={{ cursor: 'pointer' }}
+              onClick={() => { setCurrentFolder(null); setActiveTab('all'); }}
+            >
+              <div className="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                  <div className="workspace-kpi-label">Sites &amp; Folders</div>
+                  <div className="workspace-kpi-value text-primary mt-1">{safeFolders.length}</div>
+                </div>
+                <div className="workspace-metric-icon workspace-metric-icon--indigo">
+                  <FolderOpen size={18} />
+                </div>
+              </div>
+              <div className="mt-3">
+                <div className="workspace-progress-track mb-1.5">
+                  <div
+                    className="workspace-progress-fill"
+                    style={{
+                      width: `${safeProjects.length > 0 ? Math.min(100, Math.round((folderSheetsTotal / safeProjects.length) * 100)) : 0}%`,
+                      background: 'linear-gradient(90deg, #4f46e5, #818cf8)',
+                    }}
+                  />
+                </div>
+                <div className="d-flex justify-content-between text-muted" style={{ fontSize: '11px' }}>
+                  <span>{folderSheetsTotal} Grouped Sheets</span>
+                  <span>{totalAreasCount} Areas</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-6 col-md-3">
+            <div
+              className={`workspace-metric-card workspace-metric-card--amber d-flex flex-column justify-content-between ${activeTab === 'excel' || activeTab === 'pdf' ? 'is-active-kpi' : ''}`}
               style={{ cursor: 'pointer' }}
               onClick={() => setActiveTab('excel')}
             >
-              <div>
-                <div className="text-muted extra-small fw-semibold text-uppercase" style={{ letterSpacing: '0.4px' }}>Cloud Archives</div>
-                <div className="fs-3 fw-bold text-dark mt-0.5" style={{ lineHeight: 1.15 }}>{safeExcelFiles.length + safePdfFiles.length}</div>
-                <div className="text-muted" style={{ fontSize: '11px' }}>{safeExcelFiles.length} XLS &bull; {safePdfFiles.length} PDF</div>
+              <div className="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                  <div className="workspace-kpi-label">Cloud Archives</div>
+                  <div className="workspace-kpi-value text-dark mt-1">{totalArchivesCount}</div>
+                </div>
+                <div className="workspace-metric-icon workspace-metric-icon--amber">
+                  <UploadCloud size={18} />
+                </div>
               </div>
-              <div className="workspace-metric-icon workspace-metric-icon--amber">
-                <UploadCloud size={19} />
+              <div className="mt-3">
+                <div className="workspace-progress-track mb-1.5">
+                  <div
+                    className="workspace-progress-fill"
+                    style={{
+                      width: `${totalArchivesCount > 0 ? Math.round((safeExcelFiles.length / totalArchivesCount) * 100) : 0}%`,
+                      background: 'linear-gradient(90deg, #d97706, #fbbf24)',
+                    }}
+                  />
+                </div>
+                <div className="d-flex justify-content-between text-muted" style={{ fontSize: '11px' }}>
+                  <span>{safeExcelFiles.length} Excel Files</span>
+                  <span>{safePdfFiles.length} PDF Docs</span>
+                </div>
               </div>
             </div>
           </div>
@@ -2092,7 +2128,7 @@ export default function ProjectsPage() {
           <div className="d-flex align-items-center gap-2 flex-wrap flex-shrink-0 ms-auto" style={{ minWidth: 0 }}>
             {/* Search Input */}
             <div className="input-group input-group-sm workspace-search-group" style={{ width: 'clamp(170px, 18vw, 250px)' }}>
-              <span className="input-group-text border-end-0 text-muted bg-white">
+              <span className="input-group-text border-end-0 text-muted">
                 <Search size={13} />
               </span>
               <input

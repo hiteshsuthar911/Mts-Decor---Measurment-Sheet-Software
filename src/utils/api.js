@@ -55,7 +55,11 @@ async function request(method, path, body) {
       const authErrorMessage = String(data.message || '').toUpperCase();
       if (!isPublicPath && (authErrorMessage.includes('UNAUTHORIZED') || authErrorMessage.includes('TOKEN'))) {
         localStorage.removeItem('MS_PRO_AUTH_V1');
-        window.location.replace('/login');
+        if (window.location.protocol === 'file:' || window.isElectron || window.electronAPI) {
+          window.location.hash = '#/login';
+        } else {
+          window.location.replace('/login');
+        }
       }
     }
     throw new Error(data.message || `API ERROR (${res.status})`);

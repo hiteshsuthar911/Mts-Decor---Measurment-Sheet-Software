@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import PrintSheetView from '../components/PrintSheetView';
 import { getSession } from '../utils/auth';
+import { getPublicAssetUrl } from '../utils/assetPath';
 
 export default function PublicPdfViewer() {
   const params = useParams();
@@ -151,7 +152,7 @@ export default function PublicPdfViewer() {
           {/* Brand & Verification Badge */}
           <div className="d-flex align-items-center gap-2">
             <img
-              src="/mtsdecor.png"
+              src={getPublicAssetUrl('mtsdecor.png')}
               alt="MTS"
               style={{ height: '26px', objectFit: 'contain' }}
               onError={(e) => { e.target.style.display = 'none'; }}

@@ -11,11 +11,11 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1366,
     height: 860,
-    minWidth: 1024,
-    minHeight: 700,
+    minWidth: 380,
+    minHeight: 640,
     title: 'MTS Decor — Measurement Sheet Software',
     icon: path.join(__dirname, '../public/logo.png'),
-    backgroundColor: '#ffffff',
+    backgroundColor: '#0f172a',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

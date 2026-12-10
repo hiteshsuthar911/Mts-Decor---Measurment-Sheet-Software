@@ -2,6 +2,7 @@ import React, { useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter, HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import AppLoader from './components/AppLoader';
+import MobileAppNav from './components/MobileAppNav';
 import { getSession, logout } from './utils/auth';
 import { setCachedCompanyProfile } from './utils/companyProfile';
 import { api } from './utils/api';
@@ -124,6 +125,7 @@ export default function App() {
         <Route path="/engineer/:projectId" element={<SiteEngineerPortal />} />
         <Route path="/site-review/:projectId" element={<SiteEngineerPortal />} />
         <Route path="/construction" element={<UnderConstructionPage />} />
+        <Route path="/maintenance" element={<UnderConstructionPage />} />
         <Route path="/download" element={<DownloadPage />} />
         <Route path="/apps" element={<DownloadPage />} />
 
@@ -190,6 +192,7 @@ export default function App() {
         {/* Default: redirect based on role */}
         <Route path="*" element={<DefaultRedirect />} />
       </Routes>
+      <MobileAppNav />
       </Suspense>
     </Router>
   );

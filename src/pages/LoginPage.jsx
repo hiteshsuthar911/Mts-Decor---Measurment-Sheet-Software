@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { login } from '../utils/auth';
 import { getSavedTheme, setAppTheme } from '../utils/theme';
+import { getPublicAssetUrl } from '../utils/assetPath';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -53,7 +54,7 @@ export default function LoginPage() {
         {/* Proper MTS Decor Logo */}
         <div className="mb-4 text-center">
           <img
-            src="/mtsdecor.png"
+            src={getPublicAssetUrl('mtsdecor.png')}
             alt="MTS Decor"
             style={{
               height: '72px',
@@ -61,7 +62,7 @@ export default function LoginPage() {
               objectFit: 'contain',
               display: 'inline-block'
             }}
-            onError={(e) => { e.target.onerror = null; e.target.src = '/logo.png'; }}
+            onError={(e) => { e.target.onerror = null; e.target.src = getPublicAssetUrl('logo.png'); }}
           />
         </div>
 

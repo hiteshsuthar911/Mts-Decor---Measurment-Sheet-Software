@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { getSession, logout, ADMIN_USERS } from '../utils/auth';
 import { BASE_URL } from '../utils/api';
+import { getPublicAssetUrl } from '../utils/assetPath';
 import { 
   getAllProjects, 
   deleteProject, 
@@ -452,10 +453,10 @@ export default function AdminPanel() {
         <div className="container-fluid px-3 px-md-4 py-2 d-flex justify-content-between align-items-center">
           <div className="d-flex align-items-center gap-2">
             <img
-              src="/mtsdecor.png"
+              src={getPublicAssetUrl('mtsdecor.png')}
               alt="MTS Decor"
               style={{ height: '32px', maxWidth: '120px', objectFit: 'contain' }}
-              onError={(e) => { e.target.onerror = null; e.target.src = '/logo.png'; }}
+              onError={(e) => { e.target.onerror = null; e.target.src = getPublicAssetUrl('logo.png'); }}
             />
             <span className="fw-bolder fs-6 text-uppercase d-none d-sm-inline tracking-wider">MTS DECOR</span>
             <span className="badge bg-primary ms-1 extra-small">ADMINISTRATOR</span>

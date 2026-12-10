@@ -81,6 +81,24 @@ app.use('/api/labour-rates',   require('./routes/civilLabourRates'));
 app.use('/api/mail',           require('./routes/mail'));
 app.use('/api/ai',             require('./routes/ai'));
 
+app.get('/api/download/status', (req, res) => {
+  const winExe = path.join(__dirname, '../dist-electron/MTS Decor Setup 1.0.0.exe');
+  const winZip = path.join(__dirname, '../dist-electron/MTS Decor-1.0.0-win.zip');
+  const macDmg = path.join(__dirname, '../dist-electron/MTS Decor-1.0.0-arm64.dmg');
+
+  const winFile = fs.existsSync(winExe) ? winExe : (fs.existsSync(winZip) ? winZip : null);
+  const macFile = fs.existsSync(macDmg) ? macDmg : null;
+
+  res.json({
+    windows: winFile
+      ? { available: true, filename: path.basename(winFile), sizeMB: Math.round(fs.statSync(winFile).size / (1024 * 1024)), url: '/api/download/windows' }
+      : { available: false },
+    mac: macFile
+      ? { available: true, filename: path.basename(macFile), sizeMB: Math.round(fs.statSync(macFile).size / (1024 * 1024)), url: '/api/download/mac' }
+      : { available: false },
+  });
+});
+
 // Direct download endpoints for Windows & Mac builds
 app.get('/api/download/windows', (req, res) => {
   const exePath = path.join(__dirname, '../dist-electron/MTS Decor Setup 1.0.0.exe');
