@@ -24,6 +24,7 @@ export default function ClientSignPortal() {
   const [notes, setNotes] = useState('');
   const [agreeTerms, setAgreeTerms] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   // Signature canvas
   const canvasRef = useRef(null);
@@ -170,9 +171,12 @@ export default function ClientSignPortal() {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.message || 'Submission failed');
+        const httpErr = new Error(data.message || `Submission failed (HTTP ${res.status})`);
+        httpErr.isHttpError = true;
+        throw httpErr;
       }
 
+      setSubmitError('');
       setProject(prev => ({
         ...prev,
         clientApproval: data.clientApproval || {
@@ -187,20 +191,25 @@ export default function ClientSignPortal() {
 
       setShowSignModal(false);
     } catch (err) {
-      console.warn('API submit failed, fallback to local state:', err);
-      // Offline fallback
-      const signatureDataUrl = canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
-      const clientApproval = {
-        approved: true,
-        signerName: signerName.trim(),
-        company: company.trim(),
-        designation: designation.trim(),
-        signedAt: new Date().toISOString(),
-        notes: notes.trim(),
-        signatureDataUrl
-      };
-      setProject(prev => ({ ...prev, clientApproval }));
-      setShowSignModal(false);
+      console.warn('Client sign submission failed:', err);
+      const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine) || (!err?.isHttpError && err instanceof TypeError);
+      if (isOffline) {
+        const signatureDataUrl = canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
+        const clientApproval = {
+          approved: true,
+          signerName: signerName.trim(),
+          company: company.trim(),
+          designation: designation.trim(),
+          signedAt: new Date().toISOString(),
+          notes: notes.trim(),
+          signatureDataUrl
+        };
+        setProject(prev => ({ ...prev, clientApproval }));
+        setSubmitError('');
+        setShowSignModal(false);
+      } else {
+        setSubmitError(err?.message || 'Unable to submit signature to server. Please verify PIN and try again.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -239,18 +248,19 @@ export default function ClientSignPortal() {
             <form onSubmit={handleUnlockPin}>
               <div className="mb-4">
                 <input
-                  type="password"
-                  inputMode="numeric"
+                  type="text"
+                  inputMode="text"
+                  autoCapitalize="characters"
                   autoFocus
                   className="form-control form-control-lg text-center fw-bold letter-spacing-2"
-                  style={{ letterSpacing: '6px', fontSize: '1.4rem' }}
-                  placeholder="••••"
-                  maxLength={10}
+                  style={{ letterSpacing: '5px', fontSize: '1.35rem', textTransform: 'uppercase' }}
+                  placeholder="ENTER PIN"
+                  maxLength={12}
                   value={pinInput}
-                  onChange={(e) => setPinInput(e.target.value)}
+                  onChange={(e) => setPinInput(e.target.value.toUpperCase())}
                   required
                 />
-                <div className="form-text extra-small mt-1 text-muted">Passcode / PIN is case-sensitive</div>
+                <div className="form-text extra-small mt-1 text-muted">Enter the 4+ character PIN shared with your link</div>
               </div>
 
               <button type="submit" className="btn btn-primary w-100 py-2 fw-bold shadow-sm">
@@ -348,6 +358,12 @@ export default function ClientSignPortal() {
 
               <form onSubmit={handleSubmitSignature}>
                 <div className="modal-body p-4">
+                  {submitError && (
+                    <div className="alert alert-danger py-2 px-3 small mb-3 d-flex align-items-center gap-2">
+                      <i className="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+                      <span>{submitError}</span>
+                    </div>
+                  )}
                   <div className="row g-3">
                     <div className="col-12 col-md-6">
                       <label className="form-label extra-small text-muted fw-bold text-uppercase mb-1">
@@ -444,9 +460,9 @@ export default function ClientSignPortal() {
                     </div>
 
                     <div className="col-12">
-                      <div
-                        className={`p-2.5 rounded-3 border d-flex align-items-center gap-2.5 transition-all ${agreeTerms ? 'bg-success-subtle border-success' : 'bg-light border-secondary-subtle'}`}
-                        onClick={() => setAgreeTerms(!agreeTerms)}
+                      <label
+                        htmlFor="agreeTermsCheck"
+                        className={`p-2.5 rounded-3 border d-flex align-items-center gap-2.5 transition-all w-100 ${agreeTerms ? 'bg-success-subtle border-success' : 'bg-light border-secondary-subtle'}`}
                         style={{ cursor: 'pointer' }}
                       >
                         <input
@@ -457,11 +473,11 @@ export default function ClientSignPortal() {
                           onChange={(e) => setAgreeTerms(e.target.checked)}
                           style={{ cursor: 'pointer', width: '18px', height: '18px' }}
                         />
-                        <label className="form-check-label extra-small fw-semibold mb-0 text-dark" htmlFor="agreeTermsCheck" style={{ cursor: 'pointer' }}>
+                        <span className="form-check-label extra-small fw-semibold mb-0 text-dark">
                           <i className="bi bi-shield-check me-1 text-success fs-6"></i>
                           I confirm that I have reviewed the measurements in this sheet and authorize digital approval with legal validity.
-                        </label>
-                      </div>
+                        </span>
+                      </label>
                     </div>
                   </div>
                 </div>

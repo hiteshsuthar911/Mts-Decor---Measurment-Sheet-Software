@@ -17,7 +17,6 @@ const {
   portalPinRateLimiter,
   errorHandler 
 } = require('./middleware/securityMiddleware');
-const logger = require('./utils/logger');
 
 // ── Startup Environment Validation ────────────────────────
 if (!process.env.MONGO_URI) {
@@ -135,12 +134,8 @@ app.get('/branding', (req, res) => {
   res.sendFile(path.join(websitePath, 'index.html'));
 });
 app.use(express.static(distPath));
-// Fallback for nested asset requests
-app.use('/sheet/assets', express.static(path.join(distPath, 'assets')));
-app.use('/projects/assets', express.static(path.join(distPath, 'assets')));
-app.use('/pdf/assets', express.static(path.join(distPath, 'assets')));
-app.use('/view/assets', express.static(path.join(distPath, 'assets')));
-app.use('/verify/assets', express.static(path.join(distPath, 'assets')));
+// Fallback for any nested SPA route requesting relative ./assets/* (e.g. /sheet/:id, /sign/:id, /engineer/:id)
+app.use(/^\/.+\/assets/, express.static(path.join(distPath, 'assets')));
 
 // Client-side SPA routing fallback
 app.use((req, res, next) => {

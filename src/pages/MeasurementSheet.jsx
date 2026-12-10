@@ -1,4 +1,4 @@
-import { api, BASE_URL } from '../utils/api';
+import { BASE_URL } from '../utils/api';
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
 import Header from '../components/Header';
@@ -21,7 +21,7 @@ const AiAuditModal = lazy(() => import('../components/AiAuditModal'));
 import { applyRatesToProject, updateCategoryRateInProject } from '../utils/rateMaster';
 import { saveRevision } from '../utils/revisionHistory';
 import { getSession, logout } from '../utils/auth';
-import { calculateProjectGrandTotals, groupAreasIntoPages, calculateSheetPageTotals, formatNumber } from '../utils/calculations';
+import { calculateProjectGrandTotals, groupAreasIntoPages, calculateSheetPageTotals } from '../utils/calculations';
 import { exportToExcel, exportToCsv } from '../utils/exportUtils';
 import { createEmptyArea } from '../data/sampleData';
 import { getProject, saveProject, revokeClientApproval, duplicateProject, saveExcelFile } from '../utils/storage';
@@ -147,14 +147,19 @@ export default function MeasurementSheet() {
     }
   }, [tabParam]);
 
-  // Guard: must be logged in & scroll to top
-  useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    if (!session) { navigate('/login'); return; }
-    fetchProject();
-  }, [projectId]);
+  const showToast = (msg) => { setToastMessage(msg); setTimeout(() => setToastMessage(''), 3000); };
 
-  const fetchProject = async () => {
+  const isDirtyRef = useRef(false);
+  const latestDataRef = useRef(null);
+
+  // Undo & Redo History Stacks
+  const undoStackRef = useRef([]);
+  const redoStackRef = useRef([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const lastSnapshotTimeRef = useRef(0);
+
+  async function fetchProject() {
     try {
       setPageLoading(true);
       setNotFound(false);
@@ -167,6 +172,7 @@ export default function MeasurementSheet() {
       setProject(proj);
       const rawData = proj?.data || {};
       const safeData = {
+        ...rawData,
         header: rawData.header || {},
         settings: {
           billingMode: false,
@@ -284,22 +290,17 @@ export default function MeasurementSheet() {
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       }, 50);
     }
-  };
+  }
+
+  // Guard: must be logged in & scroll to top
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (!session) { navigate('/login'); return; }
+    fetchProject();
+  }, [projectId]);
 
   const isOwn = project?.ownerUsername === session?.username;
   const readOnly = !editUnlocked;
-
-  const showToast = (msg) => { setToastMessage(msg); setTimeout(() => setToastMessage(''), 3000); };
-
-  const isDirtyRef = useRef(false);
-  const latestDataRef = useRef(null);
-
-  // Undo & Redo History Stacks
-  const undoStackRef = useRef([]);
-  const redoStackRef = useRef([]);
-  const [canUndo, setCanUndo] = useState(false);
-  const [canRedo, setCanRedo] = useState(false);
-  const lastSnapshotTimeRef = useRef(0);
 
   // ── Debounced local storage backup (prevents UI freeze on keystrokes) ──
   useEffect(() => {
@@ -320,33 +321,32 @@ export default function MeasurementSheet() {
     return () => clearTimeout(timer);
   }, [projectId, projectData]);
 
-  // ── Background Polling for Site Engineer Queries (Live Inbox Sync) ──
+  // ── Background Polling via authenticated project fetch (Syncs Engineer Queries & Client Sign without tripping portal PIN limiter) ──
   const fetchEngineerQueries = async () => {
-    if (!projectId) return;
+    if (!projectId || !session?.token) return;
     try {
-      const res = await fetch(`${BASE_URL}/projects/engineer-portal/${projectId}`);
-      if (res.ok) {
-        const json = await res.json();
-        if (json && Array.isArray(json.engineerQueries)) {
-          setProjectData(prev => {
-            if (!prev) return prev;
-            const prevQueries = prev.engineerQueries || [];
-            const prevStr = JSON.stringify(prevQueries);
-            const newStr = JSON.stringify(json.engineerQueries);
-            if (prevStr !== newStr) {
-              const updated = {
-                ...prev,
-                engineerQueries: json.engineerQueries
-              };
-              latestDataRef.current = updated;
-              return updated;
-            }
-            return prev;
-          });
+      const proj = await getProject(projectId);
+      const remoteData = proj?.data;
+      if (!remoteData) return;
+      const remoteQueries = Array.isArray(remoteData.engineerQueries) ? remoteData.engineerQueries : [];
+      const remoteApproval = remoteData.clientApproval || null;
+      setProjectData(prev => {
+        if (!prev) return prev;
+        const queriesChanged = JSON.stringify(prev.engineerQueries || []) !== JSON.stringify(remoteQueries);
+        const approvalChanged = JSON.stringify(prev.clientApproval || null) !== JSON.stringify(remoteApproval);
+        if (queriesChanged || approvalChanged) {
+          const updated = {
+            ...prev,
+            ...(queriesChanged ? { engineerQueries: remoteQueries } : {}),
+            ...(approvalChanged ? { clientApproval: remoteApproval } : {}),
+          };
+          latestDataRef.current = updated;
+          return updated;
         }
-      }
+        return prev;
+      });
     } catch (err) {
-      console.warn('Failed to background-refresh engineer queries', err);
+      console.warn('Failed to background-refresh portal status', err);
     }
   };
 
@@ -563,9 +563,11 @@ export default function MeasurementSheet() {
             undoStackRef.current.push(JSON.parse(JSON.stringify(prev)));
             if (undoStackRef.current.length > 20) undoStackRef.current.shift();
             redoStackRef.current = []; // Clear redo stack on new action
-            setCanUndo(true);
-            setCanRedo(false);
             lastSnapshotTimeRef.current = now;
+            queueMicrotask(() => {
+              setCanUndo(true);
+              setCanRedo(false);
+            });
           } catch { /* ignore snapshot error */ }
         }
       }
@@ -960,7 +962,13 @@ export default function MeasurementSheet() {
       signPortalPin: pin || null
     };
     setAndSave(updated);
-    showToast(pin ? 'SIGN-OFF PORTAL PIN SAVED' : 'PIN PROTECTION REMOVED');
+    if (projectId && !readOnly) {
+      saveProject(projectId, updated).then(() => {
+        setLastSavedAt(new Date());
+        isDirtyRef.current = false;
+      }).catch(() => {});
+    }
+    showToast(pin ? 'SIGN-OFF PORTAL PIN SAVED TO CLOUD' : 'PIN PROTECTION RESET TO DEFAULT');
   };
 
   const handleUpdateEngineerPin = (pin) => {
@@ -970,7 +978,13 @@ export default function MeasurementSheet() {
       engineerPortalPin: pin || null
     };
     setAndSave(updated);
-    showToast(pin ? 'SITE ENGINEER PASSCODE SAVED' : 'ENGINEER PASSCODE RESET TO DEFAULT');
+    if (projectId && !readOnly) {
+      saveProject(projectId, updated).then(() => {
+        setLastSavedAt(new Date());
+        isDirtyRef.current = false;
+      }).catch(() => {});
+    }
+    showToast(pin ? 'SITE ENGINEER PASSCODE SAVED TO CLOUD' : 'ENGINEER PASSCODE RESET TO DEFAULT');
   };
 
   const handleCommitEngineerQuery = (queryId) => {
@@ -996,15 +1010,21 @@ export default function MeasurementSheet() {
       change.status = 'COMMITTED';
     });
 
-    targetQuery.status = 'COMMITTED';
+    const committedQuery = { ...targetQuery, status: 'COMMITTED' };
 
     const updated = {
       ...projectData,
       areas: updatedAreas,
-      engineerQueries: queries.map(q => q.id === queryId ? targetQuery : q)
+      engineerQueries: queries.map(q => q.id === queryId ? committedQuery : q)
     };
 
     setAndSave(updated);
+    if (projectId && !readOnly) {
+      saveProject(projectId, updated).then(() => {
+        setLastSavedAt(new Date());
+        isDirtyRef.current = false;
+      }).catch(() => {});
+    }
     showToast('SITE ENGINEER CORRECTIONS COMMITTED TO MEASUREMENT SHEET');
   };
 
@@ -1016,6 +1036,12 @@ export default function MeasurementSheet() {
       engineerQueries: queries.map(q => q.id === queryId ? { ...q, status: 'REJECTED' } : q)
     };
     setAndSave(updated);
+    if (projectId && !readOnly) {
+      saveProject(projectId, updated).then(() => {
+        setLastSavedAt(new Date());
+        isDirtyRef.current = false;
+      }).catch(() => {});
+    }
     showToast('SITE QUERY REJECTED');
   };
 

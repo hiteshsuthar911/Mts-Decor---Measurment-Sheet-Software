@@ -18,9 +18,9 @@ export default function GstInvoiceModal({
   const totalNetAmount = grandTotals?.totalNetAmount || 0;
 
   // Invoice editable state
-  const [invoiceNo, setInvoiceNo] = useState(`MTS-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`);
-  const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
-  const [dueDate, setDueDate] = useState(new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0]);
+  const [invoiceNo, setInvoiceNo] = useState(() => `MTS-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`);
+  const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [dueDate, setDueDate] = useState(() => new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0]);
   
   // Tax state (defaults to 0% as requested)
   const [isInterState, setIsInterState] = useState(false);
@@ -35,10 +35,10 @@ export default function GstInvoiceModal({
   const [contractorPhone, setContractorPhone] = useState(header.contractorPhone || company.phone || '');
   const [signatureDataUrl, setSignatureDataUrl] = useState(company.signatureDataUrl || '');
 
-  const [clientName, setClientName] = useState(header.clientName || 'Client Name');
-  const [clientGstin, setClientGstin] = useState(header.clientGstin || '');
-  const [siteAddress, setSiteAddress] = useState(header.location || header.siteAddress || 'Project Site');
-  const [placeOfSupply, setPlaceOfSupply] = useState('Maharashtra (27)');
+  const [clientName] = useState(header.clientName || 'Client Name');
+  const [clientGstin] = useState(header.clientGstin || '');
+  const [siteAddress] = useState(header.location || header.siteAddress || 'Project Site');
+  const [placeOfSupply] = useState('Maharashtra (27)');
 
   // Bank details bound to real MTS Decor MongoDB Profile
   const [bankName, setBankName] = useState(company.bankName || '');

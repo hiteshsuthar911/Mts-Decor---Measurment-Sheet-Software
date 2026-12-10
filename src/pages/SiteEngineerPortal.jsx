@@ -66,6 +66,7 @@ export default function SiteEngineerPortal() {
   const [phone, setPhone] = useState('');
   const [overallNote, setOverallNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
 
   // Active category filter
@@ -227,8 +228,12 @@ export default function SiteEngineerPortal() {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.message || 'Submission failed');
+        const httpErr = new Error(data.message || `Submission failed (HTTP ${res.status})`);
+        httpErr.isHttpError = true;
+        throw httpErr;
       }
+
+      setSubmitError('');
 
       const submittedQuery = data.query || {
         id: `query-${Date.now()}`,
@@ -274,7 +279,12 @@ export default function SiteEngineerPortal() {
       setShowSubmitModal(false);
       fetchProject(pinToSend); // refresh queries list
     } catch (err) {
-      console.warn('API submission failed, saving to local state:', err);
+      console.warn('Engineer query API submission failed:', err);
+      const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine) || (!err?.isHttpError && err instanceof TypeError);
+      if (!isOffline) {
+        setSubmitError(err?.message || 'Unable to submit queries to server. Please check passcode and try again.');
+        return;
+      }
 
       const localQuery = {
         id: `query-local-${Date.now()}`,
@@ -287,7 +297,7 @@ export default function SiteEngineerPortal() {
         changes: changesList
       };
 
-      // Also broadcast & update local storage in offline/local fallback
+      // Offline / local tab fallback only when network is genuinely unavailable
       try {
         const syncChannel = new BroadcastChannel(`mts_sheet_sync_${projectId}`);
         syncChannel.postMessage({
@@ -310,6 +320,7 @@ export default function SiteEngineerPortal() {
         }
       } catch {}
 
+      setSubmitError('');
       setSubmittedSuccess(true);
       setProposedChanges({});
       setShowSubmitModal(false);
@@ -927,6 +938,12 @@ export default function SiteEngineerPortal() {
 
               <form onSubmit={handleSubmitQueries}>
                 <div className="modal-body p-4">
+                  {submitError && (
+                    <div className="alert alert-danger py-2 px-3 small mb-3 d-flex align-items-center gap-2">
+                      <i className="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+                      <span>{submitError}</span>
+                    </div>
+                  )}
                   <div className="row g-3 mb-3">
                     <div className="col-12 col-md-6">
                       <label className="form-label extra-small text-muted fw-bold text-uppercase mb-1">

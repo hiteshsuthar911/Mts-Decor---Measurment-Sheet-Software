@@ -194,6 +194,14 @@ router.put('/:id', auth, async (req, res) => {
       newData.clientApproval = oldData.clientApproval;
     }
 
+    // Preserve portal PINs unless explicitly changed or cleared (null)
+    if (newData.signPortalPin === undefined && oldData.signPortalPin) {
+      newData.signPortalPin = oldData.signPortalPin;
+    }
+    if (newData.engineerPortalPin === undefined && oldData.engineerPortalPin) {
+      newData.engineerPortalPin = oldData.engineerPortalPin;
+    }
+
     const areas = Array.isArray(newData?.areas) ? newData.areas : [];
     const totalItems = areas.reduce((sum, a) => sum + (Array.isArray(a.items) ? a.items.length : 0), 0);
 
@@ -682,6 +690,7 @@ router.post('/engineer-portal/:id/query', async (req, res) => {
       ...data,
       engineerQueries: [queryObj, ...existingQueries]
     };
+    project.markModified('data');
     project.lastEditedAt = new Date();
     project.lastEditedBy = `${engineerName} (Site Engineer Query)`;
     await project.save();

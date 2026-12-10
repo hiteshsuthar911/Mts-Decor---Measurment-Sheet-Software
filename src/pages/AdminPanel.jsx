@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { getSession, logout, ADMIN_USERS } from '../utils/auth';
+import { getSession, logout } from '../utils/auth';
 import { BASE_URL } from '../utils/api';
 import { getPublicAssetUrl } from '../utils/assetPath';
 import { 

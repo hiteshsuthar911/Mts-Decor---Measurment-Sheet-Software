@@ -42,7 +42,7 @@ function Header({
   onOpenWhatsAppModal,
   onOpenCommandPalette = () => {},
 }) {
-  const [showDetails, setShowDetails] = useState(true);
+  const [showDetails] = useState(true);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
 
   const handleChange = (field, value) => {

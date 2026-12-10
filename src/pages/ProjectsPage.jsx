@@ -32,8 +32,7 @@ import {
   LogOut,
   Layers,
   ArrowLeft,
-  FolderMinus,
-  CheckSquare
+  FolderMinus
 } from 'lucide-react';
 import { getSession, logout } from '../utils/auth';
 import {
@@ -62,13 +61,11 @@ import {
   movePdfFolder,
 } from '../utils/storage';
 import { BLANK_PROJECT } from '../data/sampleData';
-import AppStoreBadges from '../components/AppStoreBadges';
 import ExcelViewerModal from '../components/ExcelViewerModal';
 import PdfViewerModal from '../components/PdfViewerModal';
 import FolderModal from '../components/FolderModal';
 import MoveToFolderModal from '../components/MoveToFolderModal';
 import WhatsAppShareModal from '../components/WhatsAppShareModal';
-import { shareViaWhatsApp } from '../utils/whatsappShare';
 import ThemeToggle from '../components/ThemeToggle';
 import AppLoader from '../components/AppLoader';
 import { getPublicAssetUrl } from '../utils/assetPath';
@@ -140,15 +137,6 @@ export default function ProjectsPage() {
     localStorage.setItem('ms_dashboard_view_mode', mode);
   };
 
-  useEffect(() => {
-    if (!session) { navigate('/login'); return; }
-    fetchProjects();
-    fetchFolders();
-    fetchExcelFiles();
-    fetchPdfFiles();
-    fetchDeletedProjects();
-  }, []);
-
   const fetchFolders = async () => {
     try {
       setLoadingFolders(true);
@@ -166,7 +154,7 @@ export default function ProjectsPage() {
       setLoading(true);
       const data = await getAllProjects();
       setProjects(Array.isArray(data) ? data : []);
-    } catch (err) {
+    } catch {
       setError('FAILED TO LOAD PROJECTS. PLEASE CHECK NETWORK CONNECTION.');
     } finally {
       setLoading(false);
@@ -208,6 +196,15 @@ export default function ProjectsPage() {
       setLoadingDeleted(false);
     }
   };
+
+  useEffect(() => {
+    if (!session) { navigate('/login'); return; }
+    fetchProjects();
+    fetchFolders();
+    fetchExcelFiles();
+    fetchPdfFiles();
+    fetchDeletedProjects();
+  }, []);
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3500); };
 
@@ -714,7 +711,7 @@ export default function ProjectsPage() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
   };
 
-  const ProjectCard = ({ proj, isOwn }) => {
+  const renderProjectCard = (proj, isOwn) => {
     const id = proj._id || proj.id;
     const clientName = proj.clientName || proj.data?.header?.clientName || '';
     const location = proj.location || proj.data?.header?.location || proj.data?.header?.siteAddress || '';
@@ -928,7 +925,7 @@ export default function ProjectsPage() {
     );
   };
 
-  const ProjectTableView = ({ projectsList }) => {
+  const renderProjectTableView = (projectsList) => {
     return (
       <>
         {/* Desktop / Tablet View: Full Dense Table */}
@@ -2508,7 +2505,7 @@ export default function ProjectsPage() {
 
             {!loading && !error && projectsToDisplay.length > 0 && (
               viewMode === 'table' ? (
-                <ProjectTableView projectsList={sortedProjects} />
+                renderProjectTableView(sortedProjects)
               ) : (
                 <div
                   style={{
@@ -2518,7 +2515,9 @@ export default function ProjectsPage() {
                   }}
                 >
                   {sortedProjects.map(proj => (
-                    <ProjectCard key={proj._id || proj.id} proj={proj} isOwn={proj.ownerUsername === session?.username} />
+                    <React.Fragment key={proj._id || proj.id}>
+                      {renderProjectCard(proj, proj.ownerUsername === session?.username)}
+                    </React.Fragment>
                   ))}
                 </div>
               )

@@ -23,10 +23,8 @@ import {
   FileCheck2, 
   ShieldCheck, 
   HelpCircle, 
-  Building2, 
   Inbox, 
   Check, 
-  ExternalLink, 
   Bold, 
   Italic, 
   List, 
@@ -36,12 +34,6 @@ import {
   User, 
   ChevronDown,
   Columns,
-  Maximize2,
-  Copy,
-  RotateCcw,
-  CheckCheck,
-  Calendar,
-  Layers,
   ArrowUpRight
 } from 'lucide-react';
 import { EMAIL_TEMPLATES, replacePlaceholders } from '../utils/mailTemplates';

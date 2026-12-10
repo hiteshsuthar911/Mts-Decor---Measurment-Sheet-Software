@@ -35,21 +35,6 @@ export default function ProfilePage() {
   const [updatingPassword, setUpdatingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState('');
 
-  useEffect(() => {
-    if (!session) {
-      navigate('/login');
-      return;
-    }
-    loadUserProfile();
-  }, []);
-
-  const triggerToast = (message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: '', type: 'success' });
-    }, 3500);
-  };
-
   const loadUserProfile = async () => {
     try {
       setLoading(true);
@@ -66,6 +51,21 @@ export default function ProfilePage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  useEffect(() => {
+    if (!session) {
+      navigate('/login');
+      return;
+    }
+    loadUserProfile();
+  }, []);
+
+  const triggerToast = (message, type = 'success') => {
+    setToast({ show: true, message, type });
+    setTimeout(() => {
+      setToast({ show: false, message: '', type: 'success' });
+    }, 3500);
   };
 
   // Handle Name update

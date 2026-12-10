@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { buildStructuredExportFileName, downloadCsvRows } from '../utils/exportFileName';
-import { CATEGORIZED_WORK_TYPES, WORK_CATEGORIES } from '../data/categories';
+import { CATEGORIZED_WORK_TYPES } from '../data/categories';
 import { 
-  DEFAULT_CIVIL_LABOUR_RATES, 
   getCivilLabourRates, 
   saveCivilLabourRates, 
   resetCivilLabourRates 
@@ -333,7 +332,7 @@ export default function CivilLabourRatesManager({ companySlug = 'mts-decor' }) {
     <tbody>${rows}</tbody>
   </table>
   <div class="footer">MTS DECOR • Civil Measurement Software • Auto-generated rate sheet • For internal use only</div>
-  <script>window.onload = () => { window.print(); }<\/script>
+  <script>window.onload = () => { window.print(); }${'<'}/script>
 </body>
 </html>`;
 

@@ -39,7 +39,7 @@ export default function SummaryDashboard({
   const raBilling = projectData?.data?.raBilling || projectData?.raBilling || {};
 
   // RA Billing state
-  const [raEnabled, setRaEnabled] = useState(raBilling.enabled || false);
+  const [raEnabled] = useState(raBilling.enabled || false);
   const [raBillNumber, setRaBillNumber] = useState(raBilling.raBillNumber || 'RA Bill 01');
   const [previousCertified, setPreviousCertified] = useState(raBilling.previousCertifiedAmount || 0);
   const [retentionPercent, setRetentionPercent] = useState(raBilling.retentionPercent !== undefined ? raBilling.retentionPercent : 5);

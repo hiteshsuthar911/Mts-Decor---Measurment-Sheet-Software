@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
-import { formatNumber } from '../utils/calculations';
 import { getPublicOrigin } from '../utils/api';
 
 export default function SiteEngineerReviewModal({

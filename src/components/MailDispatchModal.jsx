@@ -16,12 +16,7 @@ import {
   List,
   Eye,
   Download,
-  FileText,
-  Building,
-  User,
-  Check,
-  ExternalLink,
-  Share2
+  FileText
 } from 'lucide-react';
 import { EMAIL_TEMPLATES, replacePlaceholders } from '../utils/mailTemplates';
 import { mailApi } from '../utils/mailApi';

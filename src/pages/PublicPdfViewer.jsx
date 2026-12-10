@@ -91,7 +91,7 @@ export default function PublicPdfViewer() {
               setLoading(false);
               return;
             }
-          } catch (e) {
+          } catch {
             // ignore
           }
         }

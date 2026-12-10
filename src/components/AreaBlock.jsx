@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { WORK_CATEGORIES, CATEGORIZED_WORK_TYPES, COMMON_ROOM_AREAS, UNIT_OPTIONS, REMARK_OPTIONS, CATEGORIZED_REMARKS, detectUnitForCategory } from '../data/categories';
+import { WORK_CATEGORIES, CATEGORIZED_WORK_TYPES, COMMON_ROOM_AREAS, UNIT_OPTIONS, CATEGORIZED_REMARKS, detectUnitForCategory } from '../data/categories';
 import LineItemRow from './LineItemRow';
 import MobileLineItemCard from './MobileLineItemCard';
 import InBetweenPasteRow from './InBetweenPasteRow';
@@ -31,6 +31,13 @@ function getCachedCustomRooms() {
     cachedCustomRooms = [];
   }
   return cachedCustomRooms;
+}
+
+function saveCachedCustomRooms(rooms) {
+  cachedCustomRooms = rooms;
+  try {
+    localStorage.setItem('mts_custom_rooms', JSON.stringify(rooms));
+  } catch {}
 }
 
 function AreaBlock({
@@ -151,11 +158,8 @@ function AreaBlock({
     } else if (inlineCustomMode === 'room') {
       if (!allRooms.includes(trimmed)) {
         const updated = [...customRooms, trimmed];
-        cachedCustomRooms = updated;
+        saveCachedCustomRooms(updated);
         setCustomRooms(updated);
-        try {
-          localStorage.setItem('mts_custom_rooms', JSON.stringify(updated));
-        } catch {}
       }
       handleFieldChange('room', trimmed);
     }
