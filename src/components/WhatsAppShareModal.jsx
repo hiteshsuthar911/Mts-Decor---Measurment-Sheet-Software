@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Copy, Check, Link2, CheckCheck, Send, MessageSquareText } from 'lucide-react';
 import { buildWhatsAppBillMessage, shareViaWhatsApp, formatCurrencyINR } from '../utils/whatsappShare';
+import { getPublicOrigin } from '../utils/api';
 
 const QUICK_NOTE_PRESETS = [
   { id: 'verify', label: 'Verify & Approve', text: 'Kindly verify and approve the measurements so we can proceed with billing.' },
@@ -60,7 +61,7 @@ export default function WhatsAppShareModal({
   }, [visible, clientPhone]);
 
   const publicPdfUrl = projectId
-    ? `${window.location.origin}/pdf/${projectId}`
+    ? `${getPublicOrigin()}/pdf/${projectId}`
     : '';
 
   const amountDisplay = formattedAmount || formatCurrencyINR(totalAmount);

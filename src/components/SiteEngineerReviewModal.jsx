@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 import { formatNumber } from '../utils/calculations';
+import { getPublicOrigin } from '../utils/api';
 
 export default function SiteEngineerReviewModal({
   show,
@@ -29,7 +30,7 @@ export default function SiteEngineerReviewModal({
   const queries = Array.isArray(projectData?.engineerQueries) ? projectData.engineerQueries : [];
   const pendingCount = queries.filter(q => q.status === 'PENDING').length;
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const origin = getPublicOrigin();
   const portalUrl = `${origin}/engineer/${projectId}`;
 
   useEffect(() => {

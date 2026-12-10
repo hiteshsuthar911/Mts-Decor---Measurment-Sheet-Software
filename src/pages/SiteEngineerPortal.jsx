@@ -4,6 +4,7 @@ import { calculateLineItemTotal, calculateAreaTotals, formatNumber } from '../ut
 import AppLoader from '../components/AppLoader';
 import ThemeToggle from '../components/ThemeToggle';
 import { compressSitePhoto } from '../utils/imageCompress';
+import { BASE_URL } from '../utils/api';
 
 function getOrdinalSuffix(num) {
   const s = ['th', 'st', 'nd', 'rd'];
@@ -77,7 +78,7 @@ export default function SiteEngineerPortal() {
       setPinError('');
 
       const cleanPin = pinToUse.trim();
-      const url = `/api/projects/engineer-portal/${projectId}${cleanPin ? `?pin=${encodeURIComponent(cleanPin)}` : ''}`;
+      const url = `${BASE_URL}/projects/engineer-portal/${projectId}${cleanPin ? `?pin=${encodeURIComponent(cleanPin)}` : ''}`;
       const res = await fetch(url, {
         headers: cleanPin ? { 'x-portal-pin': cleanPin } : {}
       });
@@ -215,7 +216,7 @@ export default function SiteEngineerPortal() {
         changes: changesList
       };
 
-      const res = await fetch(`/api/projects/engineer-portal/${projectId}/query`, {
+      const res = await fetch(`${BASE_URL}/projects/engineer-portal/${projectId}/query`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

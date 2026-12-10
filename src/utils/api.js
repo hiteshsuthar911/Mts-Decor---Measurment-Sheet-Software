@@ -8,8 +8,20 @@ const isCapacitor = typeof window !== 'undefined' && (
 const isElectron = typeof window !== 'undefined' && (window.isElectron || window.location.protocol === 'file:');
 const isNativeApp = isCapacitor || isElectron;
 
-const PROD_API_URL = 'https://mts-decor-measurment-sheet-software.onrender.com/api';
+const PROD_WEB_ORIGIN = 'https://mts-decor-measurment-sheet-software.onrender.com';
+const PROD_API_URL = `${PROD_WEB_ORIGIN}/api`;
 const BASE_URL = import.meta.env.VITE_API_URL || (isNativeApp ? PROD_API_URL : '/api');
+
+function getPublicOrigin() {
+  if (
+    typeof window !== 'undefined' &&
+    window.location.protocol &&
+    window.location.protocol.startsWith('http')
+  ) {
+    return window.location.origin;
+  }
+  return PROD_WEB_ORIGIN;
+}
 
 function getToken() {
   try {
@@ -42,7 +54,9 @@ async function request(method, path, body) {
     // Only redirect to login on genuine token authentication failures (401 with UNAUTHORIZED message)
     // NEVER log out on 403 Forbidden or other status codes!
     if (res.status === 401 && typeof window !== 'undefined') {
-      const currentPath = window.location.pathname || '';
+      const rawHash = window.location.hash || '';
+      const hashPath = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
+      const currentPath = hashPath || window.location.pathname || '';
       const isPublicPath = currentPath.startsWith('/sign') || 
                            currentPath.startsWith('/review') || 
                            currentPath.startsWith('/engineer') || 
@@ -75,4 +89,4 @@ export const api = {
   delete: (path)        => request('DELETE', path),
 };
 
-export { BASE_URL, getToken, isNativeApp };
+export { BASE_URL, PROD_WEB_ORIGIN, getPublicOrigin, getToken, isNativeApp };

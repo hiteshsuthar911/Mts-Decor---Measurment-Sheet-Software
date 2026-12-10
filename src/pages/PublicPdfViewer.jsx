@@ -3,6 +3,7 @@ import { useParams, useSearchParams, Link } from 'react-router-dom';
 import PrintSheetView from '../components/PrintSheetView';
 import { getSession } from '../utils/auth';
 import { getPublicAssetUrl } from '../utils/assetPath';
+import { BASE_URL } from '../utils/api';
 
 export default function PublicPdfViewer() {
   const params = useParams();
@@ -37,7 +38,7 @@ export default function PublicPdfViewer() {
         setLoading(true);
         setError('');
 
-        const res = await fetch(`/api/projects/public-pdf/${resolvedId}`);
+        const res = await fetch(`${BASE_URL}/projects/public-pdf/${resolvedId}`);
         if (res.ok) {
           const data = await res.json();
           // Structure expected by PrintSheetView: header, areas, settings, clientApproval, etc.

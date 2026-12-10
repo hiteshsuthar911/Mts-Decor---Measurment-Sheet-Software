@@ -48,6 +48,7 @@ import { EMAIL_TEMPLATES, replacePlaceholders } from '../utils/mailTemplates';
 import { mailApi } from '../utils/mailApi';
 import { getAllProjects, getAllPdfFiles, downloadPdfFromBase64, getPdfFile } from '../utils/storage';
 import { getSession } from '../utils/auth';
+import { getPublicOrigin } from '../utils/api';
 import ThemeToggle from '../components/ThemeToggle';
 
 const PROVIDER_PRESETS = [
@@ -304,7 +305,7 @@ export default function MailDispatchPage() {
     const blAmt = bAmt !== undefined ? bAmt : billAmount;
     const prId = pId !== undefined ? pId : selectedProjectId;
 
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const origin = getPublicOrigin();
     const portalLink = prId ? `${origin}/sign/${prId}` : `${origin}/sign`;
 
     setSubject(replacePlaceholders(tpl.subject, {
@@ -610,7 +611,7 @@ export default function MailDispatchPage() {
 
     setSending(true);
     try {
-      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const origin = getPublicOrigin();
       const portalLink = selectedProjectId ? `${origin}/sign/${selectedProjectId}` : `${origin}/sign`;
       const dateStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -757,7 +758,7 @@ export default function MailDispatchPage() {
   };
 
   const copySigningLink = () => {
-    const link = selectedProjectId ? `${window.location.origin}/sign/${selectedProjectId}` : `${window.location.origin}/sign`;
+    const link = selectedProjectId ? `${getPublicOrigin()}/sign/${selectedProjectId}` : `${getPublicOrigin()}/sign`;
     navigator.clipboard.writeText(link);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
@@ -794,7 +795,7 @@ export default function MailDispatchPage() {
     .filter(p => p.clientEmail && !toList.includes(p.clientEmail))
     .map(p => ({ email: p.clientEmail, name: p.clientName || p.name }));
 
-  const currentPortalLink = selectedProjectId ? `${window.location.origin}/sign/${selectedProjectId}` : `${window.location.origin}/sign`;
+  const currentPortalLink = selectedProjectId ? `${getPublicOrigin()}/sign/${selectedProjectId}` : `${getPublicOrigin()}/sign`;
 
   return (
     <div className="mts-mail-studio min-vh-100 d-flex flex-column" style={{ fontFamily: "var(--ms-font-family)" }}>

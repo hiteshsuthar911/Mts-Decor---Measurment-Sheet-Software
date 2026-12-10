@@ -27,6 +27,7 @@ import { EMAIL_TEMPLATES, replacePlaceholders } from '../utils/mailTemplates';
 import { mailApi } from '../utils/mailApi';
 import { getAllPdfFiles, downloadPdfFromBase64, getPdfFile } from '../utils/storage';
 import { shareViaWhatsApp } from '../utils/whatsappShare';
+import { getPublicOrigin } from '../utils/api';
 
 export default function MailDispatchModal({
   show,
@@ -100,7 +101,7 @@ export default function MailDispatchModal({
       // 4. Apply default template
       const defaultTpl = EMAIL_TEMPLATES.find(t => t.id === 'ra_bill');
       if (defaultTpl) {
-        const origin = typeof window !== 'undefined' ? window.location.origin : '';
+        const origin = getPublicOrigin();
         const portalLink = projectId ? `${origin}/sign/${projectId}` : `${origin}/sign`;
         
         setSubject(replacePlaceholders(defaultTpl.subject, {
@@ -150,7 +151,7 @@ export default function MailDispatchModal({
     const tpl = EMAIL_TEMPLATES.find(t => t.id === tplId);
     if (!tpl) return;
 
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const origin = getPublicOrigin();
     const portalLink = projectId ? `${origin}/sign/${projectId}` : `${origin}/sign`;
 
     setSubject(replacePlaceholders(tpl.subject, {
@@ -313,7 +314,7 @@ export default function MailDispatchModal({
     projectName: projectName || 'Project',
     clientName: clientName || 'Valued Client',
     billAmount: billAmount ? Number(billAmount).toLocaleString('en-IN') : '0.00',
-    portalLink: projectId ? `${window.location.origin}/sign/${projectId}` : `${window.location.origin}/sign`,
+    portalLink: projectId ? `${getPublicOrigin()}/sign/${projectId}` : `${getPublicOrigin()}/sign`,
     date: new Date().toLocaleDateString('en-IN')
   });
 
@@ -908,7 +909,7 @@ export default function MailDispatchModal({
                   clientName,
                   billNumber: activeTemplate === 'ra_bill' ? 'RA Bill' : 'Measurement Abstract',
                   formattedAmount: billAmount ? `₹${Number(billAmount).toLocaleString('en-IN')}` : '',
-                  publicPdfUrl: projectId ? `${window.location.origin}/pdf/${projectId}` : ''
+                  publicPdfUrl: projectId ? `${getPublicOrigin()}/pdf/${projectId}` : ''
                 });
               }}
             >

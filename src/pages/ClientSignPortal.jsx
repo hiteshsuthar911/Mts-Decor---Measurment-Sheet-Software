@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import PrintSheetView from '../components/PrintSheetView';
+import { BASE_URL } from '../utils/api';
 
 export default function ClientSignPortal() {
   const { projectId } = useParams();
@@ -36,7 +37,7 @@ export default function ClientSignPortal() {
       setPinError('');
 
       const cleanPin = pinToUse.trim();
-      const url = `/api/projects/sign-portal/${projectId}${cleanPin ? `?pin=${encodeURIComponent(cleanPin)}` : ''}`;
+      const url = `${BASE_URL}/projects/sign-portal/${projectId}${cleanPin ? `?pin=${encodeURIComponent(cleanPin)}` : ''}`;
       const res = await fetch(url, {
         headers: cleanPin ? { 'x-portal-pin': cleanPin } : {}
       });
@@ -158,7 +159,7 @@ export default function ClientSignPortal() {
         signatureDataUrl
       };
 
-      const res = await fetch(`/api/projects/sign-portal/${projectId}/submit`, {
+      const res = await fetch(`${BASE_URL}/projects/sign-portal/${projectId}/submit`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -20,7 +20,15 @@ export default class ErrorBoundary extends React.Component {
   };
 
   handleGoHome = () => {
-    window.location.href = '/';
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.protocol === 'file:' || window.isElectron || window.electronAPI)
+    ) {
+      window.location.hash = '#/projects';
+      window.location.reload();
+    } else {
+      window.location.href = '/';
+    }
   };
 
   render() {

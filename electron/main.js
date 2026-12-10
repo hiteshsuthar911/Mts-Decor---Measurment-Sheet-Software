@@ -1,11 +1,23 @@
-import { app, BrowserWindow, shell, Menu } from 'electron';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const { app, BrowserWindow, shell, Menu } = require('electron');
+const path = require('path');
 
 let mainWindow = null;
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.mtsdecor.measurementsheet');
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -40,9 +52,15 @@ function createWindow() {
     });
   }
 
-  // Open external links safely in default system browser
+  // Open external web, WhatsApp, and mail links in default Windows/macOS browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http:') || url.startsWith('https:')) {
+    if (
+      url.startsWith('http:') ||
+      url.startsWith('https:') ||
+      url.startsWith('mailto:') ||
+      url.startsWith('tel:') ||
+      url.startsWith('whatsapp:')
+    ) {
       shell.openExternal(url);
       return { action: 'deny' };
     }
@@ -122,6 +140,7 @@ function createMenu() {
 }
 
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
   createMenu();
   createWindow();
 

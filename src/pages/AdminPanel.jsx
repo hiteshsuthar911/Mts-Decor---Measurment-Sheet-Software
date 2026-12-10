@@ -1164,7 +1164,7 @@ export default function AdminPanel() {
                               if (file.fileBase64) {
                                 downloadExcelFromBase64(file.fileName, file.fileBase64);
                               } else {
-                                window.open(`/api/excel-files/${file._id}/download`, '_blank');
+                                window.open(`${BASE_URL}/excel-files/${file._id}/download`, '_blank');
                               }
                             }}
                             title="Download .xlsx file"

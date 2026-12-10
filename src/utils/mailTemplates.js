@@ -1,3 +1,5 @@
+import { getPublicOrigin } from './api';
+
 export const EMAIL_TEMPLATES = [
   {
     id: 'ra_bill',
@@ -101,7 +103,7 @@ export function replacePlaceholders(text, variables = {}) {
     projectName: variables.projectName || 'Project',
     billAmount: variables.billAmount || '0.00',
     date: variables.date || new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date()),
-    portalLink: variables.portalLink || (typeof window !== 'undefined' ? window.location.origin : 'https://mtsdecor.com'),
+    portalLink: variables.portalLink || getPublicOrigin(),
     ...variables,
   };
 

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import QRCode from 'qrcode';
+import { getPublicOrigin } from '../utils/api';
 
 export default function ClientApprovalModal({
   show,
@@ -54,7 +55,7 @@ export default function ClientApprovalModal({
     }
   }, [show, approvalData, projectData, projectId, defaultPin]);
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const origin = getPublicOrigin();
   const portalUrl = `${origin}/sign/${projectId}`;
   const effectivePin = (enablePin && pinCode.trim()) || defaultPin;
   const protectedUrl = `${portalUrl}?pin=${encodeURIComponent(effectivePin)}`;
