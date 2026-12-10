@@ -24,6 +24,7 @@ import {
 import ExcelViewerModal from '../components/ExcelViewerModal';
 import CivilLabourRatesManager from '../components/CivilLabourRatesManager';
 import MtsCompanyProfilePanel from '../components/MtsCompanyProfilePanel';
+import ThemeToggle from '../components/ThemeToggle';
 
 export default function AdminPanel() {
   const navigate = useNavigate();
@@ -68,11 +69,17 @@ export default function AdminPanel() {
     order: 0
   });
 
-  // Google Drive & Database Backup State
+  // Backup state
   const [backupStatus, setBackupStatus] = useState(null);
   const [loadingBackup, setLoadingBackup] = useState(false);
   const [backupRunning, setBackupRunning] = useState(false);
   const [downloadingBackup, setDownloadingBackup] = useState(false);
+
+  // Spark Admin Layout UI State
+  const [sidebarMinimized, setSidebarMinimized] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [adminSearch, setAdminSearch] = useState('');
+  const [openMenu, setOpenMenu] = useState(null); // 'quick' | 'notif' | 'profile' | null
 
   const loadData = async () => {
     try {
@@ -191,17 +198,51 @@ export default function AdminPanel() {
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
   const navItems = [
-    { key: 'dashboard',       label: 'DASHBOARD',            icon: 'bi-speedometer2' },
-    { key: 'company-profile', label: 'MTS DECOR PROFILE',    icon: 'bi-building-fill-gear', badge: 'GST & BANK' },
-    { key: 'labour-rates',    label: 'CIVIL LABOUR RATES',   icon: 'bi-hammer', badge: '68 RATES' },
-    { key: 'projects',     label: 'ALL PROJECTS',         icon: 'bi-folder2-open' },
-    { key: 'excel',        label: 'EXCEL SPREADSHEETS',   icon: 'bi-file-earmark-excel-fill' },
-    { key: 'users',        label: 'USER MANAGEMENT',      icon: 'bi-people-fill'  },
-    { key: 'slides',       label: 'FOUNDER SLIDES',       icon: 'bi-images'       },
-    { key: 'backup',       label: 'GOOGLE DRIVE BACKUP',  icon: 'bi-google'       },
-    { key: 'credentials',  label: 'LOGIN CREDENTIALS',    icon: 'bi-key-fill'     },
-    { key: 'about',        label: 'SYSTEM INFO',          icon: 'bi-info-circle-fill' },
+    { key: 'dashboard',       group: 'MENU',       label: 'Dashboard',           icon: 'bi-grid-fill',              sub: 'Monitor studio operations, KPIs & cloud sync.' },
+    { key: 'projects',        group: 'MENU',       label: 'All Projects',        icon: 'bi-folder2-open',           sub: 'Manage measurement sheets across all users.' },
+    { key: 'excel',           group: 'MENU',       label: 'Excel Archives',      icon: 'bi-file-earmark-excel-fill',sub: 'Inspect and download saved workbooks.' },
+    { key: 'company-profile', group: 'OPERATIONS', label: 'Company & GST',       icon: 'bi-building-fill-gear',     badge: 'GST',   sub: 'Configure firm profile, bank details & signatory.' },
+    { key: 'labour-rates',    group: 'OPERATIONS', label: 'Civil Labour Rates',  icon: 'bi-hammer',                 badge: '68',    sub: 'Standard civil contractor rate master.' },
+    { key: 'users',           group: 'OPERATIONS', label: 'Users & Access',      icon: 'bi-people-fill',            sub: 'Create user credentials & reset passwords.' },
+    { key: 'slides',          group: 'OPERATIONS', label: 'Founder Slides',      icon: 'bi-images',                 sub: 'Curate dynamic login spotlight carousel.' },
+    { key: 'backup',          group: 'SYSTEM',     label: 'Drive Backups',       icon: 'bi-google',                 sub: 'Automated Google Drive & JSON snapshots.' },
+    { key: 'credentials',     group: 'SYSTEM',     label: 'Credentials',         icon: 'bi-key-fill',               sub: 'Encrypted user role & credential registry.' },
+    { key: 'about',           group: 'SYSTEM',     label: 'System Info',         icon: 'bi-info-circle-fill',       sub: 'Environment diagnostics & version health.' },
   ];
+
+  const handleSelectSection = (key) => {
+    setActiveSection(key);
+    setMobileSidebarOpen(false);
+    setOpenMenu(null);
+    if (key === 'slides') loadFounderSlides();
+    else if (key === 'users') loadUsers();
+    else if (key === 'backup') loadBackupStatus();
+    else loadData();
+  };
+
+  const handleToggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
+  const totalPortfolioValue = projects.reduce((sum, p) => sum + (p.totalAmount || 0), 0);
+  const billedCount = projects.filter(p => (p.totalAmount || 0) > 0).length;
+  const adminUsersCount = usersList.filter(u => u.role === 'ADMIN').length;
+  const searchUpper = adminSearch.trim().toUpperCase();
+  const filteredProjectsList = searchUpper
+    ? projects.filter(p => `${p.name || ''} ${p.ownerName || ''} ${p.lastEditedBy || ''}`.toUpperCase().includes(searchUpper))
+    : projects;
+  const filteredExcelList = searchUpper
+    ? excelFiles.filter(f => `${f.fileName || ''} ${f.projectName || ''}`.toUpperCase().includes(searchUpper))
+    : excelFiles;
+  const filteredUsersList = searchUpper
+    ? usersList.filter(u => `${u.name || ''} ${u.username || ''}`.toUpperCase().includes(searchUpper))
+    : usersList;
+
+  const activeNavMeta = navItems.find(n => n.key === activeSection) || navItems[0];
 
   // ── USER MANAGEMENT HANDLERS ──
   const handleCreateUser = async (e) => {
@@ -377,11 +418,14 @@ export default function AdminPanel() {
   };
 
   return (
-    <div className="admin-app-container min-vh-100 bg-light">
+    <div
+      className={`spk-admin-shell ${sidebarMinimized ? 'is-minimized' : ''}`}
+      onClick={() => openMenu && setOpenMenu(null)}
+    >
       {/* Toast Alert */}
       {toast && (
         <div className="position-fixed bottom-0 end-0 p-3" style={{ zIndex: 9999 }}>
-          <div className="toast show bg-dark text-white border-0 shadow px-3 py-2 rounded">
+          <div className="toast show bg-dark text-white border-0 shadow px-3 py-2 rounded-3">
             <div className="d-flex align-items-center gap-2">
               <i className="bi bi-check-circle-fill text-success fs-5"></i>
               <span className="small fw-bold text-uppercase">{toast}</span>
@@ -394,7 +438,7 @@ export default function AdminPanel() {
       {resetModal.open && (
         <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 9998 }}>
           <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0 shadow-lg">
+            <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
               <div className="modal-header bg-dark text-white">
                 <h5 className="modal-title fw-bold extra-small text-uppercase">
                   <i className="bi bi-key-fill text-warning me-2"></i>
@@ -424,7 +468,7 @@ export default function AdminPanel() {
                     Password will be hashed and updated in MongoDB Atlas Cloud.
                   </div>
                 </div>
-                <div className="modal-footer bg-light">
+                <div className="modal-footer bg-body-tertiary">
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm fw-bold text-uppercase"
@@ -446,196 +490,534 @@ export default function AdminPanel() {
         </div>
       )}
 
+      {/* Mobile Sidebar Backdrop */}
+      {mobileSidebarOpen && (
+        <div
+          className="spk-sidebar-backdrop d-xl-none"
+          onClick={() => setMobileSidebarOpen(false)}
+        />
+      )}
 
-      {/* ── RESPONSIVE TOP SCREEN NAVIGATION BAR ────────────────── */}
-      <header className="bg-dark text-white border-bottom border-secondary sticky-top shadow-sm">
-        {/* Brand & Admin Bar */}
-        <div className="container-fluid px-3 px-md-4 py-2 d-flex justify-content-between align-items-center">
-          <div className="d-flex align-items-center gap-2">
-            <img
-              src={getPublicAssetUrl('mtsdecor.png')}
-              alt="MTS Decor"
-              style={{ height: '32px', maxWidth: '120px', objectFit: 'contain' }}
-              onError={(e) => { e.target.onerror = null; e.target.src = getPublicAssetUrl('logo.png'); }}
-            />
-            <span className="fw-bolder fs-6 text-uppercase d-none d-sm-inline tracking-wider">MTS DECOR</span>
-            <span className="badge bg-primary ms-1 extra-small">ADMINISTRATOR</span>
-          </div>
+      {/* ── SPARK SIDEBAR NAVIGATION ── */}
+      <aside className={`spk-sidebar ${mobileSidebarOpen ? 'is-open' : ''}`}>
+        <Link to="/projects" className="spk-sidebar-brand">
+          <img
+            src={getPublicAssetUrl('mtsdecor.png')}
+            alt="MTS"
+            style={{ height: '28px', width: '28px', objectFit: 'contain', flexShrink: 0 }}
+            onError={(e) => { e.target.onerror = null; e.target.src = getPublicAssetUrl('logo.png'); }}
+          />
+          <span>MS PRO Admin</span>
+        </Link>
 
-          <div className="d-flex align-items-center gap-2 gap-md-3">
-            <div className="text-end d-none d-md-block">
-              <div className="fw-bold extra-small text-uppercase">{session.name}</div>
-              <div className="text-secondary extra-small">ADMIN</div>
+        <div className="flex-grow-1 overflow-y-auto no-scrollbar">
+          {['MENU', 'OPERATIONS', 'SYSTEM'].map((groupName) => (
+            <div key={groupName}>
+              <div className="spk-menu-title">{groupName}</div>
+              {navItems
+                .filter((item) => item.group === groupName)
+                .map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`spk-menu-link ${activeSection === item.key ? 'is-active' : ''}`}
+                    onClick={() => handleSelectSection(item.key)}
+                    title={item.label}
+                  >
+                    <i className={`bi ${item.icon}`} />
+                    <span>{item.label}</span>
+                    {item.badge && <span className="spk-menu-badge">{item.badge}</span>}
+                  </button>
+                ))}
             </div>
-
-            <Link
-              to="/projects"
-              className="btn btn-outline-light btn-sm extra-small fw-bold text-uppercase d-flex align-items-center gap-1"
-              title="View Projects"
-            >
-              <i className="bi bi-folder2-open"></i>
-              <span className="d-none d-sm-inline">PROJECTS</span>
-            </Link>
-
-            <Link to="/profile" className="btn btn-outline-warning btn-sm extra-small fw-bold text-uppercase d-flex align-items-center gap-1" title="My Profile">
-              <i className="bi bi-person-circle"></i>
-              <span className="d-none d-sm-inline">MY PROFILE</span>
-            </Link>
-            <Link to="/login" target="_blank" rel="noopener noreferrer" className="btn btn-outline-light btn-sm extra-small fw-bold text-uppercase d-none d-lg-inline-flex align-items-center gap-1">
-              <i className="bi bi-box-arrow-up-right"></i> PREVIEW LOGIN
-            </Link>
-            <button
-              className="btn btn-outline-danger btn-sm text-uppercase fw-bold extra-small d-flex align-items-center gap-1"
-              onClick={() => { logout(); navigate('/login'); }}
-            >
-              <i className="bi bi-box-arrow-right"></i> LOGOUT
-            </button>
-          </div>
+          ))}
         </div>
 
-        {/* Horizontal Screen Navigation Tabs (Scrollable on Mobile) */}
-        <div className="screen-navbar-scroll bg-black bg-opacity-25 border-top border-secondary border-opacity-25 px-2 px-md-4 py-1">
-          <div className="d-flex flex-nowrap overflow-x-auto gap-1 py-1 no-scrollbar">
-            {navItems.map(item => (
-              <button
-                key={item.key}
-                type="button"
-                className={`btn btn-sm text-nowrap extra-small fw-bold text-uppercase d-flex align-items-center gap-2 px-3 py-2 rounded-pill ${
-                  activeSection === item.key 
-                    ? 'btn-primary text-white shadow-sm' 
-                    : 'text-light border-0 opacity-75'
-                }`}
-                onClick={() => {
-                  setActiveSection(item.key);
-                  if (item.key === 'slides') loadFounderSlides();
-                  else if (item.key === 'users') loadUsers();
-                  else if (item.key === 'backup') loadBackupStatus();
-                  else loadData();
-                }}
-              >
-                <i className={`bi ${item.icon}`}></i>
-                <span>{item.label}</span>
-                {item.badge && (
-                  <span className="badge bg-warning text-dark extra-small" style={{ fontSize: '9px', padding: '2px 5px' }}>
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
-
-      {/* ── MAIN CONTENT (FLUID & FULLY RESPONSIVE) ─────────────── */}
-      <main className="container-fluid px-3 px-md-4 py-4">
-        {/* Top Header Row */}
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3 border-bottom">
-          <div>
-            <h4 className="fw-bolder text-uppercase mb-0">
-              {navItems.find(n => n.key === activeSection)?.label}
-            </h4>
-            <div className="text-muted extra-small text-uppercase">MTS DECOR &bull; ADMIN CONTROL PANEL</div>
-          </div>
-          <button
-            className="btn btn-sm btn-outline-secondary text-uppercase fw-bold extra-small"
-            onClick={() => {
-              if (activeSection === 'slides') loadFounderSlides();
-              else if (activeSection === 'users') loadUsers();
-              else if (activeSection === 'backup') loadBackupStatus();
-              else loadData();
+        {/* Sidebar Profile Card */}
+        <Link to="/profile" className="spk-sidebar-profile">
+          <div
+            className="d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+            style={{
+              width: '38px',
+              height: '38px',
+              borderRadius: '10px',
+              background: '#072f1f',
+              color: '#b4f105',
+              border: '1px solid rgba(180,241,5,0.28)',
             }}
           >
-            <i className="bi bi-arrow-clockwise me-1"></i> REFRESH DATA
-          </button>
-        </div>
-
-        {/* ── 1. DASHBOARD ── */}
-        {activeSection === 'dashboard' && (
-          <div>
-            <div className="row g-3 mb-4">
-              {[
-                { label: 'CIVIL LABOUR RATES', value: '68 RATES', icon: 'bi-hammer', color: 'danger', isClickable: true, section: 'labour-rates' },
-                { label: 'SYSTEM USERS',       value: usersList.length, icon: 'bi-people-fill', color: 'primary', isClickable: true, section: 'users' },
-                { label: 'TOTAL PROJECTS',     value: projects.length,                icon: 'bi-folder2-open',             color: 'info', isClickable: true, section: 'projects' },
-                { label: 'SAVED EXCEL FILES',  value: excelFiles.length,              icon: 'bi-file-earmark-excel-fill',  color: 'success', isClickable: true, section: 'excel' },
-              ].map((kpi, i) => (
-                <div key={i} className="col-6 col-md-3">
-                  <div 
-                    className={`card border-0 border-start border-${kpi.color} border-4 shadow-sm position-relative overflow-hidden h-100 ${kpi.isClickable ? 'cursor-pointer' : ''}`}
-                    onClick={() => kpi.isClickable && setActiveSection(kpi.section)}
-                    style={kpi.isClickable ? { cursor: 'pointer' } : {}}
-                    title={`Click to manage ${kpi.label}`}
-                  >
-                    <div className="card-body py-3">
-                      <div className="text-muted extra-small fw-bold text-uppercase mb-1">
-                        {kpi.label}
-                        {kpi.isClickable && <i className="bi bi-arrow-right-short ms-1"></i>}
-                      </div>
-                      <div className={`fs-3 fw-bolder text-${kpi.color}`}>{kpi.value}</div>
-                    </div>
-                    <i className={`bi ${kpi.icon} position-absolute end-0 bottom-0 me-3 mb-1 opacity-10`} style={{ fontSize: '3rem' }}></i>
-                  </div>
-                </div>
-              ))}
+            {(session.name || 'A').charAt(0).toUpperCase()}
+          </div>
+          <div className="spk-sidebar-profile-info min-w-0">
+            <div className="fw-bold text-white text-truncate" style={{ fontSize: '0.84rem' }}>
+              {session.name}
             </div>
-
-            {/* Active Session Card */}
-            <div className="card border-0 shadow-sm mb-4">
-              <div className="card-header bg-white border-bottom fw-bolder text-uppercase small">
-                <i className="bi bi-clock-history me-2 text-primary"></i> ACTIVE SESSION
-              </div>
-              <div className="card-body">
-                <div className="row g-2">
-                  <div className="col-12 col-md-4">
-                    <span className="text-muted extra-small fw-bold text-uppercase d-block">LOGGED IN AS</span>
-                    <span className="fw-bold text-uppercase">{session.name}</span>
-                  </div>
-                  <div className="col-12 col-md-4">
-                    <span className="text-muted extra-small fw-bold text-uppercase d-block">ROLE</span>
-                    <span className="badge bg-danger text-uppercase">{session.role}</span>
-                  </div>
-                  <div className="col-12 col-md-4">
-                    <span className="text-muted extra-small fw-bold text-uppercase d-block">LOGIN TIME</span>
-                    <span className="fw-semibold small">{new Date(session.loginTime).toLocaleString('en-IN')}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Recent Projects Table */}
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white border-bottom fw-bolder text-uppercase small d-flex justify-content-between align-items-center">
-                <span><i className="bi bi-folder2-open me-2 text-primary"></i> RECENT PROJECTS</span>
-                <button className="btn btn-link btn-sm text-uppercase fw-bold p-0 extra-small" onClick={() => setActiveSection('projects')}>
-                  VIEW ALL →
-                </button>
-              </div>
-              <div className="table-responsive">
-                <table className="table table-hover align-middle mb-0 small">
-                  <thead className="table-light">
-                    <tr className="text-uppercase extra-small fw-bold">
-                      <th>#</th><th>PROJECT NAME</th><th>OWNER</th><th>LAST EDITED BY</th><th>DATE</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {projects.slice(0, 5).map((p, i) => (
-                      <tr key={p._id || p.id || i}>
-                        <td className="text-muted">{i + 1}</td>
-                        <td className="fw-bold text-uppercase">{p.name || 'UNTITLED'}</td>
-                        <td><span className="badge bg-dark text-uppercase">{p.ownerName}</span></td>
-                        <td className="text-uppercase">{p.lastEditedBy || '—'}</td>
-                        <td className="text-muted">{new Date(p.lastEditedAt || p.createdAt).toLocaleDateString('en-IN')}</td>
-                      </tr>
-                    ))}
-                    {projects.length === 0 && (
-                      <tr><td colSpan={5} className="text-center text-muted text-uppercase py-3">NO PROJECTS YET</td></tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+            <div className="text-white-50 text-truncate" style={{ fontSize: '0.7rem' }}>
+              @{session.username} • ADMIN
             </div>
           </div>
-        )}
+        </Link>
+      </aside>
+
+      {/* ── MAIN WORKSPACE WRAPPER ── */}
+      <div className="spk-main-wrapper pb-5 pb-lg-3">
+        {/* Sticky Frosted Navbar */}
+        <header className="spk-navbar">
+          <div className="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              className="spk-icon-btn d-none d-xl-inline-flex"
+              onClick={() => setSidebarMinimized(!sidebarMinimized)}
+              title={sidebarMinimized ? 'Expand Sidebar' : 'Minimize Sidebar'}
+            >
+              <i className={`bi ${sidebarMinimized ? 'bi-chevron-bar-right' : 'bi-chevron-bar-left'}`} />
+            </button>
+
+            <button
+              type="button"
+              className="spk-icon-btn d-inline-flex d-xl-none"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Open Navigation"
+            >
+              <i className="bi bi-list fs-5" />
+            </button>
+
+            {/* Quick Actions Dropdown */}
+            <div className="position-relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="spk-quick-btn"
+                onClick={() => setOpenMenu(openMenu === 'quick' ? null : 'quick')}
+              >
+                <i className="bi bi-plus-lg" />
+                <span>Create</span>
+              </button>
+              {openMenu === 'quick' && (
+                <div className="spk-dropdown-panel is-left">
+                  <Link to="/projects" className="spk-dropdown-item">
+                    <i className="bi bi-folder-plus text-primary" /> Open Projects Workspace
+                  </Link>
+                  <button type="button" className="spk-dropdown-item" onClick={() => handleSelectSection('users')}>
+                    <i className="bi bi-person-plus text-success" /> Add System User
+                  </button>
+                  <button type="button" className="spk-dropdown-item" onClick={() => handleSelectSection('company-profile')}>
+                    <i className="bi bi-building-fill-gear text-warning" /> GST &amp; Company Profile
+                  </button>
+                  <button
+                    type="button"
+                    className="spk-dropdown-item"
+                    onClick={() => { setOpenMenu(null); handleTriggerBackup(); }}
+                  >
+                    <i className="bi bi-cloud-arrow-up text-info" /> Trigger Drive Backup
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Search Bar */}
+          <div className="spk-search-wrap d-none d-md-block">
+            <input
+              type="text"
+              className="spk-search-input"
+              placeholder="Search projects, users or excel files..."
+              value={adminSearch}
+              onChange={(e) => setAdminSearch(e.target.value)}
+            />
+            <i className="bi bi-search spk-search-icon" />
+          </div>
+
+          {/* Right Action Controls */}
+          <div className="d-flex align-items-center gap-2">
+            <ThemeToggle compact />
+
+            <button
+              type="button"
+              className="spk-icon-btn d-none d-sm-inline-flex"
+              onClick={handleToggleFullscreen}
+              title="Toggle Fullscreen"
+            >
+              <i className="bi bi-arrows-fullscreen" />
+            </button>
+
+            {/* Notifications Bell */}
+            <div className="position-relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="spk-icon-btn"
+                onClick={() => setOpenMenu(openMenu === 'notif' ? null : 'notif')}
+                title="System Notifications"
+              >
+                <i className="bi bi-bell" />
+                <span
+                  className="position-absolute rounded-circle bg-success"
+                  style={{ width: '9px', height: '9px', top: '6px', right: '7px' }}
+                />
+              </button>
+              {openMenu === 'notif' && (
+                <div className="spk-dropdown-panel" style={{ minWidth: '280px' }}>
+                  <div className="px-2 py-1 border-bottom extra-small fw-bold text-uppercase text-muted">
+                    System Health Summary
+                  </div>
+                  <button type="button" className="spk-dropdown-item mt-1" onClick={() => handleSelectSection('projects')}>
+                    <i className="bi bi-folder2-open text-primary" />
+                    <span>{projects.length} Active Cloud Projects</span>
+                  </button>
+                  <button type="button" className="spk-dropdown-item" onClick={() => handleSelectSection('excel')}>
+                    <i className="bi bi-file-earmark-excel text-success" />
+                    <span>{excelFiles.length} Saved Excel Archives</span>
+                  </button>
+                  <button type="button" className="spk-dropdown-item" onClick={() => handleSelectSection('backup')}>
+                    <i className="bi bi-google text-warning" />
+                    <span>{backupStatus?.configured ? 'Drive Backup Connected' : 'Check Drive Config'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Admin Profile Dropdown */}
+            <div className="position-relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="spk-icon-btn px-2.5 w-auto gap-2"
+                onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')}
+              >
+                <span className="fw-bold small d-none d-md-inline">{session.name}</span>
+                <i className="bi bi-chevron-down" style={{ fontSize: '11px' }} />
+              </button>
+              {openMenu === 'profile' && (
+                <div className="spk-dropdown-panel">
+                  <Link to="/projects" className="spk-dropdown-item">
+                    <i className="bi bi-grid-3x3-gap text-primary" /> Projects Workspace
+                  </Link>
+                  <Link to="/profile" className="spk-dropdown-item">
+                    <i className="bi bi-person-circle text-info" /> My Profile
+                  </Link>
+                  <Link to="/download" className="spk-dropdown-item">
+                    <i className="bi bi-phone text-success" /> Download Apps
+                  </Link>
+                  <div className="border-top my-1" />
+                  <button
+                    type="button"
+                    className="spk-dropdown-item text-danger"
+                    onClick={() => { logout(); navigate('/login'); }}
+                  >
+                    <i className="bi bi-box-arrow-right" /> Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Main Fluid Content */}
+        <main className="container-fluid px-3 px-md-4 py-4 flex-grow-1" style={{ maxWidth: '1480px' }}>
+          {/* Page Header Banner */}
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+              <h3 className="fw-bolder mb-1">{activeNavMeta.label}</h3>
+              <p className="text-muted small mb-0">{activeNavMeta.sub}</p>
+            </div>
+            <div className="d-flex align-items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold extra-small"
+                onClick={() => handleSelectSection(activeSection)}
+              >
+                <i className="bi bi-arrow-clockwise me-1" /> REFRESH DATA
+              </button>
+              <Link
+                to="/projects"
+                className="btn btn-sm btn-primary rounded-pill px-3 fw-bold extra-small"
+              >
+                <i className="bi bi-folder2-open me-1" /> WORKSPACE
+              </Link>
+            </div>
+          </div>
+
+          {/* ── 1. SPARK DASHBOARD OVERVIEW ── */}
+          {activeSection === 'dashboard' && (
+            <div className="row g-4">
+              {/* Top Row: Spark Alert Banner + 3 KPI Sparkline Cards */}
+              <div className="col-12">
+                <div className="row g-3 g-md-4">
+                  {/* Highlight Banner Card */}
+                  <div className="col-12 col-md-6 col-xl-3">
+                    <div className="spk-alert-card h-100">
+                      <div style={{ position: 'relative', zIndex: 2 }}>
+                        <span
+                          className="badge rounded-pill mb-3 px-2.5 py-1"
+                          style={{ background: 'rgba(255,255,255,0.12)', color: '#ffffff', fontSize: '11px' }}
+                        >
+                          <span className="d-inline-block rounded-circle bg-success me-1.5" style={{ width: '6px', height: '6px' }} />
+                          Live Portfolio
+                        </span>
+                        <div className="text-white-50 extra-small mb-1">Total Billed Value</div>
+                        <div className="spk-stat-value text-white mb-2">
+                          ₹{totalPortfolioValue >= 100000
+                            ? `${(totalPortfolioValue / 100000).toFixed(2)} L`
+                            : Number(totalPortfolioValue).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="spk-alert-link"
+                        style={{ position: 'relative', zIndex: 2 }}
+                        onClick={() => handleSelectSection('projects')}
+                      >
+                        <span>Manage {projects.length} Projects</span>
+                        <i className="bi bi-arrow-right" />
+                      </button>
+
+                      <svg className="spk-star-bg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <g transform="translate(50,50)">
+                          <rect x="-6" y="-45" width="12" height="90" rx="6" fill="#B4F105" />
+                          <rect x="-6" y="-45" width="12" height="90" rx="6" fill="#B4F105" transform="rotate(60)" />
+                          <rect x="-6" y="-45" width="12" height="90" rx="6" fill="#B4F105" transform="rotate(120)" />
+                        </g>
+                      </svg>
+                    </div>
+                  </div>
+
+                  {/* KPI Card 2: Projects */}
+                  <div className="col-6 col-md-6 col-xl-3">
+                    <div
+                      className="spk-card h-100 d-flex flex-column justify-content-between"
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => handleSelectSection('projects')}
+                    >
+                      <div>
+                        <div className="d-flex justify-content-between align-items-center mb-2">
+                          <span className="extra-small fw-bold text-muted text-uppercase">Active Projects</span>
+                          <i className="bi bi-folder2-open text-primary fs-5" />
+                        </div>
+                        <div className="spk-stat-value">{projects.length}</div>
+                        <div className="extra-small text-success fw-semibold mt-1">
+                          <i className="bi bi-arrow-up-right me-1" />
+                          {billedCount} RA Billed Sheets
+                        </div>
+                      </div>
+                      <svg viewBox="0 0 140 32" className="w-100 mt-2" style={{ height: '30px' }}>
+                        <path
+                          d="M2,26 Q24,18 42,22 T82,12 T118,16 T138,6"
+                          fill="none"
+                          stroke="#22c55e"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+
+                  {/* KPI Card 3: Users */}
+                  <div className="col-6 col-md-6 col-xl-3">
+                    <div
+                      className="spk-card h-100 d-flex flex-column justify-content-between"
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => handleSelectSection('users')}
+                    >
+                      <div>
+                        <div className="d-flex justify-content-between align-items-center mb-2">
+                          <span className="extra-small fw-bold text-muted text-uppercase">System Users</span>
+                          <i className="bi bi-people-fill text-info fs-5" />
+                        </div>
+                        <div className="spk-stat-value">{usersList.length}</div>
+                        <div className="extra-small text-muted fw-semibold mt-1">
+                          {adminUsersCount} Admins • {Math.max(0, usersList.length - adminUsersCount)} Field Users
+                        </div>
+                      </div>
+                      <svg viewBox="0 0 140 32" className="w-100 mt-2" style={{ height: '30px' }}>
+                        <path
+                          d="M2,22 Q28,24 54,16 T104,14 T138,8"
+                          fill="none"
+                          stroke="#3b82f6"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+
+                  {/* KPI Card 4: Archives & Rates */}
+                  <div className="col-12 col-md-6 col-xl-3">
+                    <div
+                      className="spk-card h-100 d-flex flex-column justify-content-between"
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => handleSelectSection('excel')}
+                    >
+                      <div>
+                        <div className="d-flex justify-content-between align-items-center mb-2">
+                          <span className="extra-small fw-bold text-muted text-uppercase">Excel Archives</span>
+                          <i className="bi bi-file-earmark-excel-fill text-success fs-5" />
+                        </div>
+                        <div className="spk-stat-value">{excelFiles.length}</div>
+                        <div className="extra-small text-warning fw-semibold mt-1">
+                          68 Standard Civil Labour Rates
+                        </div>
+                      </div>
+                      <svg viewBox="0 0 140 32" className="w-100 mt-2" style={{ height: '30px' }}>
+                        <path
+                          d="M2,24 Q35,12 65,18 T115,10 T138,12"
+                          fill="none"
+                          stroke="#f59e0b"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Left Main Area */}
+              <div className="col-xl-8 col-lg-7 d-flex flex-column gap-4">
+                {/* Recent Projects List Card (Spark Custom List Style) */}
+                <div className="spk-card">
+                  <div className="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                      <h5 className="fw-bold mb-0">
+                        {searchUpper ? `Matching Projects (${filteredProjectsList.length})` : 'Recent Project Activity'}
+                      </h5>
+                      <span className="extra-small text-muted">Latest measurement updates &amp; valuations</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-primary rounded-pill px-3 extra-small fw-bold"
+                      onClick={() => handleSelectSection('projects')}
+                    >
+                      View All &rarr;
+                    </button>
+                  </div>
+
+                  <div className="d-flex flex-column gap-1">
+                    {filteredProjectsList.slice(0, 6).map((p, i) => (
+                      <div key={p._id || p.id || i} className="spk-list-item">
+                        <div className="d-flex align-items-center gap-3 min-w-0">
+                          <div
+                            className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+                            style={{ width: '40px', height: '40px', background: 'rgba(7,47,31,0.1)', color: '#10b981' }}
+                          >
+                            <i className="bi bi-file-earmark-spreadsheet-fill" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="fw-bold small text-truncate">{p.name || 'UNTITLED'}</div>
+                            <div className="extra-small text-muted">
+                              Owner: <strong>{p.ownerName}</strong> • {p.lastEditedBy || 'Created'} •{' '}
+                              {new Date(p.lastEditedAt || p.createdAt).toLocaleDateString('en-IN')}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-end flex-shrink-0">
+                          <div className="fw-bold small text-success font-monospace">
+                            {p.totalAmount > 0 ? `₹${Number(p.totalAmount).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : 'Measure'}
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-link p-0 extra-small fw-bold text-decoration-none"
+                            onClick={() => navigate(`/sheet/${p._id || p.id}`)}
+                          >
+                            Open Sheet &rarr;
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {filteredProjectsList.length === 0 && (
+                      <div className="text-center py-4 text-muted small">No projects found matching filter.</div>
+                    )}
+                  </div>
+                </div>
+
+                {/* System Progress Breakdown Card */}
+                <div className="spk-card">
+                  <h5 className="fw-bold mb-3">System &amp; Operations Overview</h5>
+                  <div className="row g-3">
+                    <div className="col-12 col-sm-6">
+                      <div className="d-flex justify-content-between extra-small fw-bold mb-1">
+                        <span>Billed RA Sheets</span>
+                        <span className="text-muted">{billedCount} / {projects.length}</span>
+                      </div>
+                      <div className="spk-progress">
+                        <div
+                          className="spk-progress-bar"
+                          style={{ width: `${projects.length > 0 ? Math.round((billedCount / projects.length) * 100) : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="col-12 col-sm-6">
+                      <div className="d-flex justify-content-between extra-small fw-bold mb-1">
+                        <span>Field Users Access</span>
+                        <span className="text-muted">{Math.max(0, usersList.length - adminUsersCount)} / {usersList.length}</span>
+                      </div>
+                      <div className="spk-progress">
+                        <div
+                          className="spk-progress-bar bg-primary"
+                          style={{ width: `${usersList.length > 0 ? Math.round(((usersList.length - adminUsersCount) / usersList.length) * 100) : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Overview Rail */}
+              <div className="col-xl-4 col-lg-5 d-flex flex-column gap-4">
+                {/* Active Admin Session & Drive Health */}
+                <div className="spk-card">
+                  <div className="d-flex justify-content-between align-items-center mb-3">
+                    <h5 className="fw-bold mb-0">Admin Session &amp; Backups</h5>
+                    <span className={`badge ${backupStatus?.configured ? 'bg-success' : 'bg-secondary'}`}>
+                      {backupStatus?.configured ? 'Drive Connected' : 'Local Only'}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-3 mb-3" style={{ background: 'var(--spk-surface-muted)' }}>
+                    <div className="extra-small text-muted text-uppercase fw-bold">Signed In As</div>
+                    <div className="fw-bold">{session.name} <span className="badge bg-danger ms-1 extra-small">{session.role}</span></div>
+                    <div className="extra-small text-muted mt-1">
+                      Since: {new Date(session.loginTime).toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                  <div className="d-grid gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-dark btn-sm rounded-pill py-2 fw-bold"
+                      disabled={backupRunning}
+                      onClick={handleTriggerBackup}
+                    >
+                      <i className="bi bi-cloud-arrow-up-fill me-1 text-warning" />
+                      {backupRunning ? 'Backing Up to Drive...' : 'Backup to Google Drive Now'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm rounded-pill py-2 fw-bold"
+                      onClick={() => handleSelectSection('backup')}
+                    >
+                      Backup &amp; Snapshot Settings
+                    </button>
+                  </div>
+                </div>
+
+                {/* Spark Promo Card */}
+                <div className="spk-promo-card">
+                  <svg className="spk-star-bg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <g transform="translate(50,50)">
+                      <rect x="-6" y="-45" width="12" height="90" rx="6" fill="#B4F105" />
+                      <rect x="-6" y="-45" width="12" height="90" rx="6" fill="#B4F105" transform="rotate(60)" />
+                      <rect x="-6" y="-45" width="12" height="90" rx="6" fill="#B4F105" transform="rotate(120)" />
+                    </g>
+                  </svg>
+                  <div style={{ position: 'relative', zIndex: 2, maxWidth: '82%' }}>
+                    <h5 className="fw-bolder mb-2">Manage Contractor Sheets &amp; RA Bills</h5>
+                    <p className="small opacity-75 mb-3">
+                      Jump directly to project folders, Field Keypad mode, or GST invoice exports.
+                    </p>
+                    <Link to="/projects" className="btn btn-dark btn-sm rounded-pill px-4 py-2 fw-bold w-100">
+                      Open Project Workspace &rarr;
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
         {/* ── MTS DECOR MASTER PROFILE ── */}
         {activeSection === 'company-profile' && (
@@ -665,7 +1047,7 @@ export default function AdminPanel() {
                   </tr>
                 </thead>
                 <tbody>
-                  {projects.map((p, i) => (
+                  {filteredProjectsList.map((p, i) => (
                     <tr key={p._id || p.id || i}>
                       <td className="text-muted">{i + 1}</td>
                       <td className="fw-bold text-uppercase">{p.name || 'UNTITLED'}</td>
@@ -712,7 +1094,7 @@ export default function AdminPanel() {
             <div className="card-header bg-white border-bottom d-flex align-items-center justify-content-between py-3">
               <span className="fw-bolder text-uppercase small text-success">
                 <i className="bi bi-file-earmark-excel-fill me-2"></i>
-                ALL SAVED EXCEL WORKBOOKS ({excelFiles.length})
+                ALL SAVED EXCEL WORKBOOKS ({filteredExcelList.length})
               </span>
               <button
                 className="btn btn-sm btn-outline-secondary extra-small fw-bold text-uppercase"
@@ -735,7 +1117,7 @@ export default function AdminPanel() {
                   </tr>
                 </thead>
                 <tbody>
-                  {excelFiles.map((file, i) => (
+                  {filteredExcelList.map((file, i) => (
                     <tr key={file._id}>
                       <td className="text-muted fw-bold">{i + 1}</td>
                       <td>
@@ -934,7 +1316,7 @@ export default function AdminPanel() {
                     </tr>
                   </thead>
                   <tbody>
-                    {usersList.map((u, i) => (
+                    {filteredUsersList.map((u, i) => (
                       <tr key={u._id || i}>
                         <td className="text-muted">{i + 1}</td>
                         <td className="fw-bold text-uppercase">{u.name}</td>
@@ -1511,7 +1893,7 @@ export default function AdminPanel() {
                     <tr><th>#</th><th>NAME</th><th>USERNAME</th><th>ROLE</th><th>STATUS</th></tr>
                   </thead>
                   <tbody>
-                    {usersList.map((u, i) => (
+                    {filteredUsersList.map((u, i) => (
                       <tr key={u._id || i}>
                         <td className="text-muted">{i + 1}</td>
                         <td className="fw-bold text-uppercase">{u.name}</td>
@@ -1570,8 +1952,7 @@ export default function AdminPanel() {
         )}
 
       </main>
-
-
+      </div>
 
       {/* In-Browser Excel Viewer Modal */}
       {selectedExcelId && (
